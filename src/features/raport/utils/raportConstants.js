@@ -60,7 +60,7 @@ export const LABEL = {
         ziyadah: 'Ziyadah', murojaah: "Muroja'ah", totalHafalan: 'Hafalan', sick: 'Sakit', home: 'Pulang',
         izin: 'Izin', alpa: 'Alpa', gradeScale: 'Skala Penilaian',
         musyrif: 'Wali Kelas', guardian: 'Wali Santri',
-        reportTitle: 'RAPORT BULANAN', month: 'Bulan',
+        reportTitle: 'Evaluasi Harian Santri', month: 'Bulan',
     }
 }
 

@@ -1,19 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '@lib/supabase'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-    faPlus, faPen, faTrash, faHistory, faSync, faTools,
-    faCircleInfo, faChevronRight, faDatabase, faSearch,
-    faClock, faExclamationTriangle, faStopwatch, faFingerprint,
-    faAngleDown, faXmark, faShieldHalved
-} from '@fortawesome/free-solid-svg-icons'
+import { Plus, Pen, Trash2, History, RefreshCw, Wrench, Info, ChevronRight, Database, Search, Clock, TriangleAlert, Timer, Fingerprint, ShieldHalf } from 'lucide-react'
 import { fmtDate, fmtTime, fmtDateTime, fmtRelative } from '@utils/formatters'
 
 const SEVERITY_STYLES = {
-    LOW: { label: 'Low', color: 'bg-slate-500/10 text-slate-500 border-slate-500/20', icon: faCircleInfo },
-    MEDIUM: { label: 'Medium', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20', icon: faExclamationTriangle },
-    HIGH: { label: 'High', color: 'bg-orange-500/10 text-orange-500 border-orange-500/20', icon: faExclamationTriangle },
-    CRITICAL: { label: 'Critical', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20', icon: faShieldHalved },
+    LOW: { label: 'Low', color: 'bg-slate-500/10 text-slate-500 border-slate-500/20', icon: Info },
+    MEDIUM: { label: 'Medium', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20', icon: TriangleAlert },
+    HIGH: { label: 'High', color: 'bg-orange-500/10 text-orange-500 border-orange-500/20', icon: TriangleAlert },
+    CRITICAL: { label: 'Critical', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20', icon: ShieldHalf },
 }
 
 /**
@@ -22,19 +16,20 @@ const SEVERITY_STYLES = {
  */
 export const ActionBadge = ({ action }) => {
     const config = {
-        INSERT: { label: 'TAMBAH', color: 'bg-emerald-500/10 text-emerald-500', icon: faPlus },
-        UPDATE: { label: 'UBAH', color: 'bg-amber-500/10 text-amber-500', icon: faPen },
-        DELETE: { label: 'HAPUS', color: 'bg-rose-500/10 text-rose-500', icon: faTrash },
-        RESTORE: { label: 'PULIH', color: 'bg-indigo-500/10 text-indigo-500', icon: faHistory },
-        EXECUTE: { label: 'JALAN', color: 'bg-sky-500/10 text-sky-500', icon: faSync },
-        LOGIN: { label: 'MASUK', color: 'bg-emerald-500/10 text-emerald-500', icon: faHistory },
-        REPAIR: { label: 'PERBAIKAN', color: 'bg-purple-500/10 text-purple-500', icon: faTools },
+        INSERT: { label: 'TAMBAH', color: 'bg-emerald-500/10 text-emerald-500', icon: Plus },
+        UPDATE: { label: 'UBAH', color: 'bg-amber-500/10 text-amber-500', icon: Pen },
+        DELETE: { label: 'HAPUS', color: 'bg-rose-500/10 text-rose-500', icon: Trash2 },
+        RESTORE: { label: 'PULIH', color: 'bg-indigo-500/10 text-indigo-500', icon: History },
+        EXECUTE: { label: 'JALAN', color: 'bg-sky-500/10 text-sky-500', icon: RefreshCw },
+        LOGIN: { label: 'MASUK', color: 'bg-emerald-500/10 text-emerald-500', icon: History },
+        REPAIR: { label: 'PERBAIKAN', color: 'bg-purple-500/10 text-purple-500', icon: Wrench },
     }
-    const c = config[action] || { label: action, color: 'bg-gray-500/10 text-gray-500', icon: faHistory }
+    const c = config[action] || { label: action, color: 'bg-gray-500/10 text-gray-500', icon: History }
+    const IconComp = c.icon
 
     return (
-        <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest flex items-center gap-1 w-fit ${c.color}`}>
-            <FontAwesomeIcon icon={c.icon} className="text-[7px]" />
+        <span className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wider flex items-center gap-1 w-fit ${c.color}`}>
+            <IconComp className="w-3 h-3" />
             {c.label}
         </span>
     )
@@ -58,7 +53,7 @@ export const JsonVisualizer = ({ data }) => {
     }
 
     return (
-        <div className="space-y-1 font-mono text-[10px]">
+        <div className="space-y-1 font-mono text-xs">
             {Object.entries(data).map(([key, val]) => (
                 <div key={key} className="flex gap-2">
                     <span className="text-[var(--color-primary)] opacity-70 shrink-0">{key}:</span>
@@ -95,18 +90,18 @@ export const DiffViewer = ({ oldData, newData, changedFields }) => {
 
     if (keys.length === 0) return (
         <div className="flex flex-col items-center justify-center py-8 opacity-40">
-            <FontAwesomeIcon icon={faCircleInfo} className="text-xl mb-2" />
-            <p className="text-[10px] font-bold uppercase tracking-widest">Tidak ada perubahan terbaca</p>
+            <Info className="w-5 h-5 mb-2" />
+            <p className="text-xs font-semibold text-[var(--color-text-muted)]">Tidak ada perubahan terbaca</p>
         </div>
     )
 
     return (
         <div className="space-y-3">
             <div className="hidden lg:grid grid-cols-2 gap-4 mb-2">
-                <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] opacity-50 px-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] opacity-70 px-2">
                     Data Sebelumnya
                 </p>
-                <p className="text-[9px] font-black uppercase tracking-widest text-emerald-500 opacity-80 px-2 text-right">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-500 opacity-90 px-2 text-right">
                     Data Terbaru
                 </p>
             </div>
@@ -120,11 +115,11 @@ export const DiffViewer = ({ oldData, newData, changedFields }) => {
                     <div key={key} className="group">
                         <div className="px-2 py-1.5 rounded-lg border border-[var(--color-border)]/20 bg-[var(--color-surface-alt)]/30 group-hover:border-[var(--color-primary)]/30 transition-all">
                             <div className="flex items-center justify-between mb-2">
-                                <span className="text-[9px] font-black uppercase text-[var(--color-text-muted)] tracking-tighter">
+                                <span className="text-xs font-bold uppercase text-[var(--color-text-muted)] tracking-wider">
                                     {key.replace(/_/g, ' ')}
                                 </span>
                                 {isSensitive && (
-                                    <span className="text-[8px] font-black text-rose-500 border border-rose-500/20 px-1.5 py-0.5 rounded uppercase">
+                                    <span className="text-xs font-bold text-rose-500 border border-rose-500/20 px-1.5 py-0.5 rounded uppercase">
                                         Sensitif
                                     </span>
                                 )}
@@ -132,7 +127,7 @@ export const DiffViewer = ({ oldData, newData, changedFields }) => {
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                 {/* Old Value */}
                                 <div className="p-2 rounded-lg bg-rose-500/5 border border-rose-500/10 min-h-[32px] flex items-center">
-                                    <code className="text-[10px] font-mono break-all text-rose-600/70 line-through">
+                                    <code className="text-xs font-mono break-all text-rose-600/70 line-through">
                                         {isSensitive
                                             ? '••••••••'
                                             : (typeof valOld === 'object'
@@ -143,9 +138,9 @@ export const DiffViewer = ({ oldData, newData, changedFields }) => {
                                 {/* New Value */}
                                 <div className="relative p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 min-h-[32px] flex items-center">
                                     <div className="absolute -left-2 top-1/2 -translate-y-1/2 hidden lg:flex w-4 h-4 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] items-center justify-center z-10">
-                                        <FontAwesomeIcon icon={faChevronRight} className="text-[8px] text-[var(--color-text-muted)] opacity-30" />
+                                        <ChevronRight className="w-3 h-3 text-[var(--color-text-muted)] opacity-30" />
                                     </div>
-                                    <code className="text-[10px] font-mono font-black break-all text-emerald-600">
+                                    <code className="text-xs font-mono font-bold break-all text-emerald-600">
                                         {isSensitive
                                             ? '••••••••'
                                             : (typeof valNew === 'object'
@@ -169,8 +164,8 @@ export const DeleteTombstone = ({ data }) => {
     if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-6 opacity-40">
-                <FontAwesomeIcon icon={faDatabase} className="text-xl mb-2" />
-                <p className="text-[10px] font-bold uppercase tracking-widest">Data forensik tidak tersedia</p>
+                <Database className="w-5 h-5 mb-2" />
+                <p className="text-xs font-bold uppercase tracking-wide">Data forensik tidak tersedia</p>
             </div>
         )
     }
@@ -182,8 +177,8 @@ export const DeleteTombstone = ({ data }) => {
         <div className="space-y-2">
             <div className="flex items-center gap-2 mb-3">
                 <div className="flex-1 h-px bg-rose-500/20" />
-                <span className="text-[8px] font-black uppercase tracking-widest text-rose-500/70 flex items-center gap-1.5">
-                    <FontAwesomeIcon icon={faTrash} className="text-[7px]" /> Snapshot Record Sebelum Dihapus
+                <span className="text-xs font-bold uppercase tracking-wide text-rose-500/70 flex items-center gap-1.5">
+                    <Trash2 className="w-3 h-3" /> Snapshot Record Sebelum Dihapus
                 </span>
                 <div className="flex-1 h-px bg-rose-500/20" />
             </div>
@@ -192,17 +187,17 @@ export const DeleteTombstone = ({ data }) => {
                     const isSensitive = sensitiveKeys.some(s => key.toLowerCase().includes(s))
                     return (
                         <div key={key} className="p-2.5 rounded-xl bg-rose-500/5 border border-rose-500/10 group">
-                            <div className="text-[8px] font-black uppercase tracking-widest text-rose-400/70 mb-1">
+                            <div className="text-xs font-bold uppercase tracking-wide text-rose-400/70 mb-1">
                                 {key.replace(/_/g, ' ')}
                             </div>
-                            <code className="text-[10px] font-mono text-rose-600/80 break-all block">
+                            <code className="text-xs font-mono text-rose-600/80 break-all block">
                                 {isSensitive ? '••••••••' : (typeof val === 'object' ? JSON.stringify(val) : String(val))}
                             </code>
                         </div>
                     )
                 })}
             </div>
-            <p className="text-[9px] text-[var(--color-text-muted)] opacity-50 text-center pt-2">
+            <p className="text-xs text-[var(--color-text-muted)] opacity-50 text-center pt-2">
                 Record ini tidak lagi ada di database. Gunakan tombol "Pulihkan" untuk restore.
             </p>
         </div>
@@ -222,18 +217,18 @@ export const InsertViewer = ({ data }) => {
         <div className="space-y-2">
             <div className="flex items-center gap-2 mb-3">
                 <div className="flex-1 h-px bg-emerald-500/20" />
-                <span className="text-[8px] font-black uppercase tracking-widest text-emerald-500/70 flex items-center gap-1.5">
-                    <FontAwesomeIcon icon={faPlus} className="text-[7px]" /> Data Record Baru
+                <span className="text-xs font-bold uppercase tracking-wide text-emerald-500/70 flex items-center gap-1.5">
+                    <Plus className="w-3 h-3" /> Data Record Baru
                 </span>
                 <div className="flex-1 h-px bg-emerald-500/20" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {entries.map(([key, val]) => (
                     <div key={key} className="p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/10">
-                        <div className="text-[8px] font-black uppercase tracking-widest text-emerald-500/70 mb-1">
+                        <div className="text-xs font-bold uppercase tracking-wide text-emerald-500/70 mb-1">
                             {key.replace(/_/g, ' ')}
                         </div>
-                        <code className="text-[10px] font-mono text-emerald-600 break-all block">
+                        <code className="text-xs font-mono text-emerald-600 break-all block">
                             {typeof val === 'object' ? JSON.stringify(val) : String(val)}
                         </code>
                     </div>
@@ -343,11 +338,11 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
     if (logs.length === 0) return (
         <div className="py-12 flex flex-col items-center justify-center text-center opacity-30 gap-3">
             <div className="w-12 h-12 rounded-2xl bg-[var(--color-surface-alt)] flex items-center justify-center">
-                <FontAwesomeIcon icon={faHistory} className="text-xl" />
+                <History className="w-5 h-5" />
             </div>
             <div>
-                <p className="text-[10px] font-black uppercase tracking-widest">Belum ada jejak audit</p>
-                <p className="text-[9px] font-bold">Aktivitas forensik untuk data ini tidak ditemukan.</p>
+                <p className="text-xs font-bold uppercase tracking-wide">Belum ada jejak audit</p>
+                <p className="text-xs font-bold">Aktivitas forensik untuk data ini tidak ditemukan.</p>
             </div>
         </div>
     )
@@ -356,13 +351,13 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
         <div className={`space-y-1 ${containerClassName} ${stickyHeader ? 'pt-0' : ''}`}>
             {showSearch && (
                 <div className={`relative ${stickyHeader ? 'sticky top-0 z-[30] bg-[var(--color-surface)] py-1.5 px-3 -mx-0 border-b border-[var(--color-border)]/50 shadow-sm transition-shadow' : 'mb-4'}`}>
-                    <FontAwesomeIcon icon={faSearch} className="absolute left-6 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-[10px]" />
+                    <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-4 h-4" />
                     <input
                         type="text"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="Cari dalam riwayat..."
-                        className="w-full h-8 pl-9 pr-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 text-[10px] font-bold outline-none focus:border-[var(--color-primary)] transition-all"
+                        className="w-full h-8 pl-9 pr-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 text-xs font-bold outline-none focus:border-[var(--color-primary)] transition-colors"
                     />
                 </div>
             )}
@@ -379,7 +374,7 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                   log.action === 'UPDATE' ? 'bg-orange-500/30 border-orange-500/40' :
                                   log.action === 'DELETE' ? 'bg-rose-500/30 border-rose-500/40' :
                                   'bg-indigo-500/30 border-indigo-500/40'}
-                                ${isExpanded ? 'ring-4 ring-current opacity-100 scale-125' : 'opacity-60'}`} 
+                                ${isExpanded ? 'ring-4 ring-current opacity-100 scale-125' : 'opacity-60'}`}
                                 style={isExpanded ? { '--tw-ring-color': log.action === 'INSERT' ? 'rgba(16,185,129,0.1)' : log.action === 'UPDATE' ? 'rgba(245,158,11,0.1)' : 'rgba(244,63,94,0.1)' } : {}}
                             />
 
@@ -393,16 +388,16 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                 <div className="flex items-center justify-between mb-0.5">
                                     <div className="flex items-center gap-2">
                                         <ActionBadge action={log.action} />
-                                        <span className="text-[11px] font-black text-[var(--color-text)] tracking-tight">
+                                        <span className="text-xs font-bold text-[var(--color-text)] tracking-tight">
                                             {log.actor_name}
                                         </span>
                                     </div>
-                                    <span className="text-[9px] font-bold text-[var(--color-text-muted)] tabular-nums opacity-50">
+                                    <span className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums opacity-60">
                                         {fmtRelative(log.created_at)}
                                     </span>
                                 </div>
 
-                                <p className="text-[9.5px] text-[var(--color-text-muted)] font-medium leading-tight opacity-60">
+                                <p className="text-xs text-[var(--color-text-muted)] font-normal leading-relaxed">
                                     {log.action === 'UPDATE' ? 'Melakukan perubahan data record'
                                         : log.action === 'INSERT' ? 'Membuat record baru di sistem'
                                             : log.action === 'DELETE' ? 'Menghapus record dari sistem'
@@ -416,12 +411,12 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                         <div className="p-2.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]/50 space-y-2.5">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
-                                                    <FontAwesomeIcon icon={faClock} className="text-[10px] text-indigo-500" />
-                                                    <span className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
+                                                    <Clock className="w-4 h-4 text-indigo-500" />
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                                                         Forensic Diff
                                                     </span>
                                                 </div>
-                                                <div className="text-[8px] font-mono text-[var(--color-text-muted)] opacity-50">
+                                                <div className="text-xs font-mono text-[var(--color-text-muted)] opacity-60">
                                                     IP: {log.ip_address || '?.?.?.?'}
                                                 </div>
                                             </div>
@@ -450,11 +445,11 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                                         return (
                                                             <div className="flex items-center gap-2 pr-4 border-r border-[var(--color-border)] last:border-0 border-opacity-30">
                                                                 <div className={`w-6 h-6 rounded-lg ${sev.color.split(' ')[0]} flex items-center justify-center`}>
-                                                                    <FontAwesomeIcon icon={faExclamationTriangle} className="text-[9px]" />
+                                                                    <TriangleAlert className="w-3 h-3" />
                                                                 </div>
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-[8px] font-black uppercase tracking-widest text-[var(--color-text-muted)] opacity-50">Severity</span>
-                                                                    <span className={`text-[9.5px] font-black uppercase ${sev.color.split(' ')[1]}`}>
+                                                                    <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] opacity-50">Severity</span>
+                                                                    <span className={`text-xs font-bold uppercase ${sev.color.split(' ')[1]}`}>
                                                                         {sev.label}
                                                                     </span>
                                                                 </div>
@@ -465,11 +460,11 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                                     {log.duration_ms != null && (
                                                         <div className="flex items-center gap-2 pr-4 border-r border-[var(--color-border)] last:border-0 border-opacity-30">
                                                             <div className="w-6 h-6 rounded-lg bg-[var(--color-surface-alt)] flex items-center justify-center text-[var(--color-text-muted)]">
-                                                                <FontAwesomeIcon icon={faStopwatch} className="text-[9px]" />
+                                                                <Timer className="w-3 h-3" />
                                                             </div>
                                                             <div className="flex flex-col">
-                                                                <span className="text-[8px] font-black uppercase tracking-widest text-[var(--color-text-muted)] opacity-50">Durasi</span>
-                                                                <span className={`text-[9px] font-mono font-bold ${log.duration_ms > 2000 ? 'text-rose-500' : log.duration_ms > 500 ? 'text-amber-500' : 'text-emerald-500'}`}>
+                                                                <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] opacity-50">Durasi</span>
+                                                                <span className={`text-xs font-mono font-bold ${log.duration_ms > 2000 ? 'text-rose-500' : log.duration_ms > 500 ? 'text-amber-500' : 'text-emerald-500'}`}>
                                                                     {log.duration_ms}ms
                                                                 </span>
                                                             </div>
@@ -479,11 +474,11 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                                     {log.session_id && (
                                                         <div className="flex items-center gap-2 group cursor-help" title={log.session_id}>
                                                             <div className="w-6 h-6 rounded-lg bg-[var(--color-surface-alt)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:bg-[var(--color-primary)]/10 group-hover:text-[var(--color-primary)] transition-colors">
-                                                                <FontAwesomeIcon icon={faFingerprint} className="text-[9px]" />
+                                                                <Fingerprint className="w-3 h-3" />
                                                             </div>
                                                             <div className="flex flex-col min-w-0">
-                                                                <span className="text-[8px] font-black uppercase tracking-widest text-[var(--color-text-muted)] opacity-50">Session</span>
-                                                                <span className="text-[9px] font-mono font-bold text-[var(--color-text)] truncate max-w-[100px] block">
+                                                                <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] opacity-50">Session</span>
+                                                                <span className="text-xs font-mono font-bold text-[var(--color-text)] truncate max-w-[100px] block">
                                                                     {log.session_id.slice(0, 12)}...
                                                                 </span>
                                                             </div>
@@ -496,12 +491,12 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
                                                         <button
                                                             onClick={e => { e.stopPropagation(); handleRestore(log) }}
                                                             disabled={restoringId === log.id}
-                                                            className={`h-7 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2
+                                                            className={`h-7 px-3 rounded-lg text-xs font-bold uppercase tracking-wide transition-colors flex items-center gap-2
                                                                 ${restoringId === log.id
                                                                     ? 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] animate-pulse'
-                                                                    : 'bg-amber-500 text-white hover:bg-amber-600 shadow-lg shadow-amber-500/20 active:scale-95'}`}
+                                                                    : 'bg-amber-500 text-white hover:bg-amber-600 shadow-lg active:scale-95'}`}
                                                         >
-                                                            <FontAwesomeIcon icon={faHistory} className={restoringId === log.id ? 'animate-spin' : ''} />
+                                                            <History className={`w-4 h-4 ${restoringId === log.id ? 'animate-spin' : ''}`} />
                                                             {restoringId === log.id
                                                                 ? 'Memulihkan...'
                                                                 : log.action === 'DELETE' ? 'Pulihkan Record' : 'Revert ke State ini'}
@@ -515,8 +510,8 @@ export function AuditTimeline({ tableName, recordId, limit = 20, showSearch = fa
 
                                 {!isExpanded && (
                                     <div className="flex items-center justify-end mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <span className="text-[8px] font-black uppercase text-[var(--color-primary)] flex items-center gap-1.5">
-                                            Detail Forensik <FontAwesomeIcon icon={faChevronRight} className="text-[7px]" />
+                                        <span className="text-xs font-bold uppercase text-[var(--color-primary)] flex items-center gap-1.5">
+                                            Detail Forensik <ChevronRight className="w-3 h-3" />
                                         </span>
                                     </div>
                                 )}

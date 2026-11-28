@@ -3,9 +3,9 @@ import { useSessionGuard } from '@hooks/useSessionGuard'
 import { useLanguage } from '@context'
 import BottomNav from "./BottomNav"
 import Sidebar from './Sidebar'
-import SlimTopBar from './SlimTopBar'
+import TopBar from './TopBar'
 
-const ChatAssistant = lazy(() => import('./ChatAssistant'))
+const ChatAssistant = lazy(() => import('../components/ChatAssistant'))
 
 // ─── Persist sidebar state ────────────────────────────────────────────────────
 const STORAGE_KEY = 'sidebar-collapsed'
@@ -34,7 +34,7 @@ export default function DashboardLayout({ children, title }) {
     }, [])
 
     // Sidebar dimensions (must match Sidebar.jsx)
-    const sidebarExpandedW = '220px'
+    const sidebarExpandedW = '250px'
     const sidebarCollapsedW = '56px'
     const currentW = sidebarCollapsed ? sidebarCollapsedW : sidebarExpandedW
 
@@ -47,7 +47,7 @@ export default function DashboardLayout({ children, title }) {
             <Sidebar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
 
             {/* Slim top bar */}
-            <SlimTopBar
+            <TopBar
                 onToggleSidebar={toggleSidebar}
                 sidebarCollapsed={sidebarCollapsed}
                 onOpenChatAssistant={() => setIsChatOpen(prev => !prev)}
@@ -58,16 +58,10 @@ export default function DashboardLayout({ children, title }) {
                 <ChatAssistant isOpen={isChatOpen} onOpenChange={setIsChatOpen} />
             </Suspense>
 
-            {/* Ambient glows — desktop only, lightweight */}
-            <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden hidden lg:block">
-                <div className="absolute -top-24 -right-24 w-[400px] h-[400px] bg-[var(--color-primary)]/4 rounded-full blur-[80px]" />
-                <div className="absolute -bottom-24 -left-24 w-[400px] h-[400px] bg-[var(--color-accent)]/4 rounded-full blur-[80px]" />
-            </div>
-
             {/* Page Content — shifts right on desktop to make room for sidebar */}
             <main
-                className="relative z-10 w-full px-4 sm:px-5 lg:px-6 py-4 lg:py-6 pb-24 lg:pb-6"
-                style={{ 
+                className="relative z-10 w-full px-3 sm:px-5 lg:px-6 xl:px-8 pb-24 lg:pb-6"
+                style={{
                     marginLeft: `0px`,
                     '--sidebar-width': '0px'
                 }}
@@ -83,7 +77,7 @@ export default function DashboardLayout({ children, title }) {
                         }
                     }
                 `}</style>
-                <div className="mx-auto w-full max-w-[1600px]">
+                <div className="mx-auto w-full max-w-[1800px] pt-4 sm:pt-5 lg:pt-6">
                     {children}
                 </div>
             </main>

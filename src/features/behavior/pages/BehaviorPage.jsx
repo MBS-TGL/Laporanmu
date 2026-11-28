@@ -5,16 +5,16 @@ import {
     ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2,
     Calendar, ClipboardList, Table, LayoutList, Upload, Download, FileSpreadsheet, FileText,
     Keyboard, Eye, EyeOff, Archive, RotateCcw, Sliders, Trash2, Edit2, X, AlertCircle, FileEdit,
-    Shield, Gavel, Trophy, Info
+    Shield, Gavel, Trophy, Info, RefreshCw
 } from 'lucide-react'
 import { useAuth } from '@context/Auth'
 import { useFlag } from '@context/FeatureFlags'
-const LazyPointRulesTab = React.lazy(() => import('../ui/PointRulesTab'))
+const LazyRulesTab = React.lazy(() => import('../components/RulesTab'))
 
-const LazyBehaviorExportModal = React.lazy(() => import('../ui/modals/BehaviorExportModal'))
-const LazyBehaviorImportModal = React.lazy(() => import('../ui/modals/BehaviorImportModal'))
-const LazyBehaviorFormModal = React.lazy(() => import('../ui/modals/BehaviorFormModal'))
-const LazyBehaviorDetailModal = React.lazy(() => import('../ui/modals/BehaviorDetailModal'))
+const LazyExportModal = React.lazy(() => import('../components/ExportModal'))
+const LazyImportModal = React.lazy(() => import('@shared/components/import-export/ImportDataModal'))
+const LazyFormModal = React.lazy(() => import('../components/FormModal'))
+const LazyDetailModal = React.lazy(() => import('../components/DetailModal'))
 import DashboardLayout from '@core/layouts/DashboardLayout'
 import StatsCarousel from '@shared/components/StatsCarousel'
 import Breadcrumb from '@shared/components/Breadcrumb'
@@ -22,15 +22,18 @@ import PageHeader from '@shared/components/PageHeader'
 import { StatCard, EmptyState } from '@shared/components/DataDisplay'
 import Modal from '@shared/components/Modal'
 import ConfirmDialog from '@shared/components/ConfirmDialog'
-import BehaviorFilterBar from '../ui/BehaviorFilterBar'
-import TimelineCard from '../ui/TimelineCard'
-import BehaviorTableRow from '../ui/BehaviorTableRow'
+import { ShortcutsModal } from '@shared/components'
+import { usePageShortcuts } from '@shared/hooks/usePageShortcuts'
+import FilterBar from '../components/FilterBar'
+import TimelineCard from '../components/TimelineCard'
+import TableRow from '../components/TableRow'
 import RichSelect from '@shared/components/RichSelect'
 import { TableSkeleton } from '@shared/components/Skeleton'
 import { useLanguage } from '@context/Language'
 import Pagination from '@shared/components/Pagination'
-import BulkActionsBar from '@shared/components/BulkActionsBar'
-import { useBehaviorCore } from '../hooks/useBehaviorCore'
+import ActionBar from '@shared/components/ActionBar'
+import { useCore } from '../hooks/useCore'
+import { buildImportConfig } from '../components/importExportConfig'
 
 function getPortalContainer(id) {
     let el = document.getElementById(id);
@@ -44,7 +47,7 @@ function getPortalContainer(id) {
 
 
 export default function BehaviorPage() {
-    const { t, tNum, dir } = useLanguage()
+    const { t, tNum, language } = useLanguage()
     const tp = useCallback((key) => t(`behavior.${key}`), [t])
 
     const {
@@ -86,19 +89,12 @@ export default function BehaviorPage() {
         menuPos, setMenuPos,
 
         // UX & Dialog States
-        isShortcutOpen, setIsShortcutOpen,
         isPrivacyMode, setIsPrivacyMode,
         isHeaderMenuOpen, setIsHeaderMenuOpen,
         headerMenuRect, setHeaderMenuRect,
-        shortcutRect, setShortcutRect,
-        headerMenuMounted, setHeaderMenuMounted,
-        shortcutMounted, setShortcutMounted,
+        headerMenuMounted,
 
         // Derived / Selectors
-        totalPages,
-        fromRow,
-        toRow,
-        activeFilters,
         groupedReports,
         allSelected,
 
@@ -106,9 +102,7 @@ export default function BehaviorPage() {
         searchInputRef,
         colMenuRef,
         importFileInputRef,
-        shortcutRef,
         headerMenuBtnRef,
-        shortcutBtnRef,
 
         // Handlers
         canInput,
@@ -130,14 +124,14 @@ export default function BehaviorPage() {
         isExportModalOpen, setIsExportModalOpen,
         exportScope, setExportScope,
         exportColumns, setExportColumns,
-        importFileName, setImportFileName,
-        importPreview, setImportPreview,
-        importIssues, setImportIssues,
-        importing, setImporting,
-        importProgress, setImportProgress,
+        importFileName,
+        importPreview,
+        importIssues,
+        importing,
+        importProgress,
         importStep, setImportStep,
-        importRawData, setImportRawData,
-        importFileHeaders, setImportFileHeaders,
+        importRawData,
+        importFileHeaders,
         importColumnMapping, setImportColumnMapping,
         importDragOver, setImportDragOver,
         importValidationOpen, setImportValidationOpen,
@@ -145,10 +139,8 @@ export default function BehaviorPage() {
         importEditCell, setImportEditCell,
         importReadyRows,
         hasImportBlockingErrors,
-        SYSTEM_COLS,
         ALL_EXPORT_COLUMNS,
         processImportFile,
-        handleImportClick,
         handleCommitImport,
         handleBulkFix,
         handleDownloadTemplate,
@@ -160,7 +152,15 @@ export default function BehaviorPage() {
         handleRemoveImportRow,
         copyingData,
         copyDataFromMonth
-    } = useBehaviorCore()
+    } = useCore()
+
+    // Konfigurasi modal import (i18n behavior.* + tab salin bulan + slot bulk-fix)
+    const importConfig = buildImportConfig({
+        t, tNum, language,
+        students, violationTypes,
+        handleBulkFix, copyingData, copyDataFromMonth,
+        onClose: () => setIsImportModalOpen(false)
+    })
 
     const { profile } = useAuth()
     const { enabled: showPoinTab } = useFlag('module.violation_types')
@@ -177,6 +177,24 @@ export default function BehaviorPage() {
 
     const [activeTab, setActiveTab] = useState('reports')
 
+    // ---- SHORTCUTS (binding + daftar modal dari satu deklarasi — usePageShortcuts) ----
+    // P/R/X hanya tercantum di daftar lama tanpa binding keyboard → dipertahankan display-only.
+    // Tab "rules" punya shortcut-nya sendiri (RulesTab) → palet halaman diblok di sana.
+    const sc = usePageShortcuts({
+        isBlocked: isModalOpen || isExportModalOpen || isImportModalOpen || isDeleteModalOpen || isBulkDeleteOpen || isDetailOpen || isHeaderMenuOpen || activeTab !== 'reports',
+        items: [
+            { section: tp('nav'), keys: ['Ctrl', 'K'], label: tp('shortcutSearch'), icon: Search, onSelect: () => searchInputRef.current?.focus() },
+            { section: tp('nav'), keys: ['Esc'], label: tp('shortcutEsc'), icon: X, onSelect: () => { setSearchQuery(''); setSelectedIds([]); setIsModalOpen(false); setIsExportModalOpen(false); setIsImportModalOpen(false); setIsDeleteModalOpen(false); setIsBulkDeleteOpen(false); setIsDetailOpen(false); setDetailItem(null) } },
+            { section: tp('actions'), keys: ['N'], label: tp('shortcutAdd'), icon: Plus, onSelect: () => setIsModalOpen(true) },
+            { section: tp('actions'), keys: ['Ctrl', 'E'], label: tp('shortcutExport'), icon: Download, onSelect: () => setIsExportModalOpen(true) },
+            { section: tp('actions'), keys: ['Ctrl', 'I'], label: tp('shortcutImport'), icon: Upload, onSelect: () => setIsImportModalOpen(true) },
+            { section: tp('views'), keys: ['P'], label: tp('shortcutPrivacy'), icon: EyeOff },
+            { section: tp('views'), keys: ['R'], label: tp('shortcutRefresh'), icon: RefreshCw },
+            { section: tp('views'), keys: ['X'], label: tp('shortcutReset'), icon: RotateCcw },
+            { section: tp('views'), keys: ['?'], label: tp('shortcutShow'), icon: Keyboard },
+        ],
+    })
+
     const [hasOpenedForm, setHasOpenedForm] = useState(false)
     const [hasOpenedDetail, setHasOpenedDetail] = useState(false)
     const [hasOpenedExport, setHasOpenedExport] = useState(false)
@@ -184,12 +202,18 @@ export default function BehaviorPage() {
     const [hasOpenedDelete, setHasOpenedDelete] = useState(false)
     const [hasOpenedBulkDelete, setHasOpenedBulkDelete] = useState(false)
 
-    useEffect(() => { if (isModalOpen) setHasOpenedForm(true) }, [isModalOpen])
-    useEffect(() => { if (isDetailOpen) setHasOpenedDetail(true) }, [isDetailOpen])
-    useEffect(() => { if (isExportModalOpen) setHasOpenedExport(true) }, [isExportModalOpen])
-    useEffect(() => { if (isImportModalOpen) setHasOpenedImport(true) }, [isImportModalOpen])
-    useEffect(() => { if (isDeleteModalOpen) setHasOpenedDelete(true) }, [isDeleteModalOpen])
-    useEffect(() => { if (isBulkDeleteOpen) setHasOpenedBulkDelete(true) }, [isBulkDeleteOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isModalOpen) setHasOpenedForm(true) }, [isModalOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isDetailOpen) setHasOpenedDetail(true) }, [isDetailOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isExportModalOpen) setHasOpenedExport(true) }, [isExportModalOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isImportModalOpen) setHasOpenedImport(true) }, [isImportModalOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isDeleteModalOpen) setHasOpenedDelete(true) }, [isDeleteModalOpen])
+    useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect -- lazy modal: tetap ter-mount setelah dibuka sekali (animasi keluar)
+        if (isBulkDeleteOpen) setHasOpenedBulkDelete(true) }, [isBulkDeleteOpen])
 
     const handleTabChange = (newTab) => {
         setActiveTab(newTab)
@@ -213,13 +237,6 @@ export default function BehaviorPage() {
         return tDb(name)
     }, [violationTypes, tDb])
 
-    const handleFileChange = async (e) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-        await processImportFile(file)
-        e.target.value = ''
-    }
-
     const trendDiff = stats.today - (stats.yesterday || 0)
     const trendValue = trendDiff > 0 ? `+${trendDiff}` : trendDiff < 0 ? `${trendDiff}` : '0'
     const trendUp = trendDiff > 0 ? true : trendDiff < 0 ? false : null
@@ -232,20 +249,20 @@ export default function BehaviorPage() {
                     100% { width: 100%; }
                 }
             `}</style>
-            <div className="p-4 md:p-6 space-y-4 max-w-[1800px] mx-auto">
+            <div className="space-y-4">
 
 
                 {/* Read-only Banner — access.teacher_poin flag off */}
                 {!canInput && (
                     <div className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center gap-2">
                         <EyeOff className="text-rose-500 shrink-0 w-4 h-4" />
-                        <p className="text-[11px] font-bold text-rose-600 flex-1">{tp('readOnlyBanner')}</p>
+                        <p className="text-xs font-bold text-rose-600 flex-1">{tp('readOnlyBanner')}</p>
                     </div>
                 )}
 
                 <React.Suspense fallback={null}>
                     {hasOpenedExport && (
-                        <LazyBehaviorExportModal
+                        <LazyExportModal
                             isOpen={isExportModalOpen}
                             onClose={() => setIsExportModalOpen(false)}
                             exportScope={exportScope}
@@ -260,7 +277,7 @@ export default function BehaviorPage() {
                         />
                     )}
                     {hasOpenedImport && (
-                        <LazyBehaviorImportModal
+                        <LazyImportModal
                             isOpen={isImportModalOpen}
                             onClose={() => setIsImportModalOpen(false)}
                             importing={importing}
@@ -268,15 +285,12 @@ export default function BehaviorPage() {
                             setImportStep={setImportStep}
                             importPreview={importPreview}
                             importFileName={importFileName}
-                            importFileInputRef={importFileInputRef}
+                            fileInputRef={importFileInputRef}
                             importDragOver={importDragOver}
                             setImportDragOver={setImportDragOver}
                             processImportFile={processImportFile}
-                            students={students}
-                            violationTypes={violationTypes}
                             handleDownloadTemplate={handleDownloadTemplate}
                             importFileHeaders={importFileHeaders}
-                            SYSTEM_COLS={SYSTEM_COLS}
                             importColumnMapping={importColumnMapping}
                             setImportColumnMapping={setImportColumnMapping}
                             importRawData={importRawData}
@@ -288,25 +302,15 @@ export default function BehaviorPage() {
                             setImportValidationOpen={setImportValidationOpen}
                             importProgress={importProgress}
                             handleCommitImport={handleCommitImport}
-                            handleImportClick={handleImportClick}
                             hasImportBlockingErrors={hasImportBlockingErrors}
                             importReadyRows={importReadyRows}
                             handleImportCellEdit={handleImportCellEdit}
                             importEditCell={importEditCell}
                             setImportEditCell={setImportEditCell}
                             handleRemoveImportRow={handleRemoveImportRow}
-                            handleBulkFix={handleBulkFix}
-                            copyingData={copyingData}
-                            copyDataFromMonth={copyDataFromMonth}
+                            config={importConfig}
                         />
                     )}
-                    <input
-                        type="file"
-                        ref={importFileInputRef}
-                        onChange={handleFileChange}
-                        className="hidden"
-                        accept=".csv, .xlsx, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
-                    />
                 </React.Suspense>
 
                 {/* ── PAGE HEADER ── */}
@@ -325,6 +329,7 @@ export default function BehaviorPage() {
                                     onClick={() => { if (!isHeaderMenuOpen) setHeaderMenuRect(headerMenuBtnRef.current?.getBoundingClientRect()); setIsHeaderMenuOpen(v => !v) }}
                                     className={`h-9 w-9 rounded-lg border flex items-center justify-center text-sm transition-all ${isHeaderMenuOpen ? 'bg-[var(--color-primary)]/10 border-[var(--color-primary)]/30 text-[var(--color-primary)]' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)]'}`}
                                     title={tp('reportOptions')}
+                                    aria-label={tp('reportOptions')}
                                 >
                                     <Sliders className="w-4 h-4" />
                                 </button>
@@ -337,22 +342,22 @@ export default function BehaviorPage() {
                                             onClick={() => setIsHeaderMenuOpen(false)}
                                         />
                                         <div
-                                            className={`fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl p-2 transition-[opacity,transform] duration-200 ease-out origin-top-right
+                                            className={`fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl p-2 transition-[opacity,transform] duration-200 ease-out origin-top-right
                                             ${isHeaderMenuOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'}`}
                                             style={{
                                                 top: headerMenuRect.bottom + 8,
                                                 left: Math.max(10, headerMenuRect.right - 224)
                                             }}
                                         >
-                                            <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">{tp('reportOptions')}</p>
+                                            <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] px-3 py-2">{tp('reportOptions')}</p>
                                             <button onClick={() => { setIsImportModalOpen(true); setIsHeaderMenuOpen(false) }}
                                                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group text-left">
                                                 <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                     <Upload className="w-4 h-4 text-xs" />
                                                 </div>
                                                 <div className="text-left">
-                                                    <p className="text-[11px] font-black leading-tight">{tp('importData')}</p>
-                                                    <p className="text-[9px] opacity-40 font-bold uppercase tracking-wider">xls, csv</p>
+                                                    <p className="text-xs font-bold leading-tight">{tp('importData')}</p>
+                                                    <p className="text-xs opacity-40 font-bold uppercase tracking-wider">xls, csv</p>
                                                 </div>
                                             </button>
                                             <button onClick={() => { setIsExportModalOpen(true); setIsHeaderMenuOpen(false) }}
@@ -361,8 +366,8 @@ export default function BehaviorPage() {
                                                     <Download className="w-4 h-4 text-xs" />
                                                 </div>
                                                 <div className="text-left">
-                                                    <p className="text-[11px] font-black leading-tight">{tp('exportData')}</p>
-                                                    <p className="text-[9px] opacity-40 font-bold uppercase tracking-wider">xls, csv</p>
+                                                    <p className="text-xs font-bold leading-tight">{tp('exportData')}</p>
+                                                    <p className="text-xs opacity-40 font-bold uppercase tracking-wider">xls, csv</p>
                                                 </div>
                                             </button>
                                         </div>
@@ -372,64 +377,23 @@ export default function BehaviorPage() {
                             </div>
 
                             {/* Keyboard Shortcuts Button Standalone */}
-                            <div className="relative hidden sm:block">
-                                <button
-                                    ref={shortcutBtnRef}
-                                    onClick={() => { if (!isShortcutOpen) setShortcutRect(shortcutBtnRef.current?.getBoundingClientRect()); setIsShortcutOpen(v => !v) }}
-                                    className={`h-9 w-9 rounded-lg border flex items-center justify-center transition-all ${isShortcutOpen ? 'bg-[var(--color-primary)]/10 border-[var(--color-primary)]/30 text-[var(--color-primary)]' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
-                                    title={tp('shortcutTitle')}
-                                >
-                                    <Keyboard className="w-4 h-4 text-sm" />
-                                </button>
+                            <button
+                                onClick={sc.toggle}
+                                className={`hidden sm:flex h-9 w-9 rounded-lg border items-center justify-center transition-all active:scale-95 ${sc.isOpen
+                                    ? 'bg-primary/10 border-primary/30 text-primary'
+                                    : 'bg-surface-alt border-border text-text-muted hover:text-text'
+                                    }`}
+                                title={tp('shortcutTitle')}
+                                aria-label={tp('shortcutTitle')}
+                            >
+                                <Keyboard className="w-4 h-4" />
+                            </button>
 
-                                {/* Portaled Keyboard Shortcuts Dropdown */}
-                                {shortcutMounted && shortcutRect && createPortal(
-                                    <>
-                                        <div className="fixed inset-0 z-[9990] bg-black/[0.08]" onClick={() => setIsShortcutOpen(false)} />
-                                        <div
-                                            className={`fixed z-[9991] w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl shadow-black/10 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-200
-                                            ${isShortcutOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'}`}
-                                            style={{
-                                                top: shortcutRect.bottom + 8,
-                                                left: Math.max(10, shortcutRect.right - 288)
-                                            }}
-                                        >
-                                            <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
-                                                <p className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text)]">{tp('shortcuts')}</p>
-                                                <span className="text-[9px] text-[var(--color-text-muted)] font-bold">{tp('shortcutToggle')}</span>
-                                            </div>
-                                            <div className="p-3 space-y-0.5">
-                                                {[
-                                                    { section: tp('nav') },
-                                                    { keys: ['Ctrl', 'K'], label: tp('shortcutSearch') },
-                                                    { keys: ['Esc'], label: tp('shortcutEsc') },
-                                                    { section: tp('actions') },
-                                                    { keys: ['N'], label: tp('shortcutAdd') },
-                                                    { keys: ['Ctrl', 'E'], label: tp('shortcutExport') },
-                                                    { keys: ['Ctrl', 'I'], label: tp('shortcutImport') },
-                                                    { section: tp('views') },
-                                                    { keys: ['P'], label: tp('shortcutPrivacy') },
-                                                    { keys: ['R'], label: tp('shortcutRefresh') },
-                                                    { keys: ['X'], label: tp('shortcutReset') },
-                                                    { keys: ['?'], label: tp('shortcutShow') },
-                                                ].map((item, i) => item.section ? (
-                                                    <p key={i} className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] pt-2 pb-1 px-1">{item.section}</p>
-                                                ) : (
-                                                    <div key={i} className="flex items-center justify-between px-1 py-1 rounded-lg hover:bg-[var(--color-surface-alt)] transition-all">
-                                                        <span className="text-[11px] font-semibold text-[var(--color-text)]">{item.label}</span>
-                                                        <div className="flex items-center gap-1">
-                                                            {item.keys.map((k, ki) => (
-                                                                <span key={ki} className="px-1.5 py-0.5 rounded-md bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[9px] font-black text-[var(--color-text-muted)] font-mono">{k}</span>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </>,
-                                    getPortalContainer('portal-shortcut-menu')
-                                )}
-                            </div>
+                            <ShortcutsModal
+                                isOpen={sc.isOpen}
+                                onClose={sc.close}
+                                sections={sc.sections}
+                            />
 
                             {/* Privasi Button Standalone */}
                             <button
@@ -438,19 +402,20 @@ export default function BehaviorPage() {
                                 }}
                                 className={`h-9 px-3 rounded-lg border flex items-center gap-2 transition-all ${isPrivacyMode ? 'bg-amber-500/10 border-amber-500/30 text-amber-600' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'} `}
                                 title={isPrivacyMode ? tp('disablePrivacy') : tp('enablePrivacy')}
+                                aria-label={isPrivacyMode ? tp('disablePrivacy') : tp('enablePrivacy')}
                             >
                                 {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">
+                                <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">
                                     {tp('privacy')}
                                 </span>
                             </button>
 
                             {/* Primary Add Button */}
                             <button onClick={handleAdd} disabled={!canInput}
-                                className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md shadow-[var(--color-primary)]/20 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10"
+                                className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md disabled:opacity-40 disabled:cursor-not-allowed border border-white/10"
                             >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span className="text-[10px] font-black uppercase tracking-widest">{canInput ? tp('createReport') : tp('readOnly')}</span>
+                                <Plus className="w-4 h-4" />
+                                <span>{canInput ? tp('createReport') : tp('readOnly')}</span>
                             </button>
                         </>
                     ) : null}
@@ -484,20 +449,20 @@ export default function BehaviorPage() {
                     <div className="flex gap-1 sm:gap-1.5 p-1 rounded-2xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] w-full lg:w-fit overflow-x-auto scrollbar-hide">
                         <button
                             onClick={() => handleTabChange('reports')}
-                            className={`flex-1 lg:flex-none h-9 px-6 rounded-xl text-[11px] font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'reports'
+                            className={`flex-1 lg:flex-none h-9 px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'reports'
                                 ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm'
                                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                         >
-                            <ClipboardList className="w-3.5 h-3.5" />
+                            <ClipboardList className="w-4 h-4" />
                             <span>{tp('tabReports')}</span>
                         </button>
                         <button
                             onClick={() => handleTabChange('rules')}
-                            className={`flex-1 lg:flex-none h-9 px-6 rounded-xl text-[11px] font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'rules'
+                            className={`flex-1 lg:flex-none h-9 px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'rules'
                                 ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm'
                                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                         >
-                            <Sliders className="w-3.5 h-3.5" />
+                            <Sliders className="w-4 h-4" />
                             <span>{tp('tabRules')}</span>
                         </button>
                     </div>
@@ -507,7 +472,7 @@ export default function BehaviorPage() {
                     <>
 
                 {/* ── SEARCH + FILTER ── */}
-                <BehaviorFilterBar
+                <FilterBar
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
                     searchInputRef={searchInputRef}
@@ -534,7 +499,7 @@ export default function BehaviorPage() {
                     viewMode === 'table' ? (
                         <TableSkeleton rows={10} cols={6} />
                     ) : (
-                        <div className="glass rounded-2xl border border-[var(--color-border)] overflow-hidden animate-pulse">
+                        <div className="bg-surface rounded-2xl border border-[var(--color-border)] overflow-hidden animate-pulse">
                             <div className="p-4 sm:p-5">
                                 <div className="relative pl-[28px] sm:pl-[64px]">
                                     {/* Vertical timeline line skeleton */}
@@ -572,7 +537,7 @@ export default function BehaviorPage() {
                         </div>
                     )
                 ) : totalRows === 0 && !debouncedSearch && !filterType && !filterClass ? (
-                    <div className="glass rounded-2xl border border-[var(--color-border)] overflow-hidden">
+                    <div className="bg-surface rounded-2xl border border-[var(--color-border)] overflow-hidden">
                         <div className="p-4 sm:p-5">
                             <EmptyState
                                 variant="plain"
@@ -581,7 +546,7 @@ export default function BehaviorPage() {
                                 title={tp('noReports')}
                                 description={tp('noReportsDesc')}
                                 action={
-                                    <button onClick={handleAdd} disabled={!canInput} className="btn btn-primary h-10 px-6 text-[10px] font-black uppercase tracking-widest shadow-lg shadow-[var(--color-primary)]/20 disabled:opacity-40 disabled:cursor-not-allowed">
+                                    <button onClick={handleAdd} disabled={!canInput} className="btn btn-primary h-10 px-6 text-xs font-bold uppercase tracking-wider shadow-lg disabled:opacity-40 disabled:cursor-not-allowed">
                                         {canInput ? tp('createNow') : tp('readOnly')}
                                     </button>
                                 }
@@ -590,7 +555,7 @@ export default function BehaviorPage() {
                     </div>
                 ) : viewMode === 'timeline' ? (
 
-                    <div className={`glass rounded-2xl border border-[var(--color-border)] overflow-hidden animate-in fade-in duration-300 transition-all duration-300 relative ${loading ? 'opacity-65 pointer-events-none select-none blur-[0.5px]' : ''}`}>
+                    <div className={`bg-surface rounded-2xl border border-[var(--color-border)] overflow-hidden animate-in fade-in duration-300 transition-all duration-300 relative ${loading ? 'opacity-65 pointer-events-none select-none blur-[0.5px]' : ''}`}>
                         {loading && (
                             <div className="absolute top-0 left-0 right-0 h-0.5 bg-[var(--color-primary)]/10 z-50 overflow-hidden">
                                 <div className="h-full bg-[var(--color-primary)] animate-pulse w-full" />
@@ -608,7 +573,7 @@ export default function BehaviorPage() {
                                         <button
                                             type="button"
                                             onClick={resetAllFilters}
-                                            className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
+                                            className="h-9 px-4 rounded-xl text-xs font-bold uppercase tracking-wide border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
                                         >
                                             {tp('resetAllFilters')}
                                         </button>
@@ -630,10 +595,10 @@ export default function BehaviorPage() {
                                             <div className="absolute pointer-events-none left-[9px] sm:left-[43px] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[var(--color-primary)]/20 flex items-center justify-center z-10 shadow-[0_0_8px_rgba(79,70,229,0.3)]">
                                                 <div className="w-2 h-2 rounded-full bg-[var(--color-primary)] ring-2 ring-[var(--color-surface)]" />
                                             </div>
-                                            <div className="flex items-center gap-3 bg-[var(--color-surface)]/95 backdrop-blur-md pl-4 pr-5 py-1.5 rounded-2xl border border-[var(--color-border)] w-fit shadow-md shadow-black/[0.02] shrink-0">
-                                                <span className="text-[11px] font-black uppercase text-[var(--color-text)] tracking-wider leading-none whitespace-nowrap">{fmtDayLabel(date)}</span>
+                                                <div className="flex items-center gap-3 bg-[var(--color-surface)] pl-4 pr-5 py-1.5 rounded-2xl border border-[var(--color-border)] w-fit shadow-md/[0.02] shrink-0">
+                                                <span className="text-xs font-bold uppercase text-[var(--color-text)] tracking-wider leading-none whitespace-nowrap">{fmtDayLabel(date)}</span>
                                                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] opacity-40 animate-pulse shrink-0" />
-                                                <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider font-extrabold leading-none whitespace-nowrap">{tNum(items.length)} {tp('reportCount')}</span>
+                                                <span className="text-xs text-[var(--color-text-muted)] uppercase tracking-wider font-bold leading-none whitespace-nowrap">{tNum(items.length)} {tp('reportCount')}</span>
                                             </div>
                                         </div>
 
@@ -680,7 +645,7 @@ export default function BehaviorPage() {
                     /* ═══════════════════════════════════════════════════════════
                        TABLE VIEW — pagination inside the same card
                     ═══════════════════════════════════════════════════════════ */
-                    <div className={`glass rounded-2xl border border-[var(--color-border)] overflow-hidden animate-in fade-in duration-300 transition-all duration-300 relative ${loading ? 'opacity-65 pointer-events-none select-none blur-[0.5px]' : ''}`}>
+                    <div className={`bg-surface rounded-2xl border border-[var(--color-border)] overflow-hidden animate-in fade-in duration-300 transition-all duration-300 relative ${loading ? 'opacity-65 pointer-events-none select-none blur-[0.5px]' : ''}`}>
                         {loading && (
                             <div className="absolute top-0 left-0 right-0 h-0.5 bg-[var(--color-primary)]/10 z-50 overflow-hidden">
                                 <div className="h-full bg-[var(--color-primary)] animate-pulse w-full" />
@@ -698,7 +663,7 @@ export default function BehaviorPage() {
                                         <button
                                             type="button"
                                             onClick={resetAllFilters}
-                                            className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
+                                            className="h-9 px-4 rounded-xl text-xs font-bold uppercase tracking-wide border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
                                         >
                                             {tp('resetAllFilters')}
                                         </button>
@@ -716,12 +681,12 @@ export default function BehaviorPage() {
                                                         onChange={() => setSelectedIds(allSelected ? [] : reports.map(r => r.id))}
                                                         className="w-4 h-4 rounded border-[var(--color-border)] cursor-pointer" />
                                                 </th>
-                                                <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] w-[25%]">{tp('studentCol')}</th>
-                                                {visibleCols.type && <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] w-[35%]">{tp('reportType')}</th>}
-                                                {visibleCols.points && <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] text-center w-[10%]">{tp('points')}</th>}
-                                                {visibleCols.time && <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] w-[15%]">{tp('time')}</th>}
-                                                {visibleCols.teacher && <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] w-[15%]">{tp('recordedBy')}</th>}
-                                                <th className="px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] text-center w-28 relative">
+                                                <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] w-[25%]">{tp('studentCol')}</th>
+                                                {visibleCols.type && <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] w-[35%]">{tp('reportType')}</th>}
+                                                {visibleCols.points && <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] text-center w-[10%]">{tp('points')}</th>}
+                                                {visibleCols.time && <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] w-[15%]">{tp('time')}</th>}
+                                                {visibleCols.teacher && <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] w-[15%]">{tp('recordedBy')}</th>}
+                                                <th className="px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] text-center w-28 relative">
                                                     <span>{tp('actions')}</span>
                                                     <div className="absolute right-2 top-1/2 -translate-y-1/2">
                                                         <button
@@ -741,13 +706,13 @@ export default function BehaviorPage() {
                                                             <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor"><rect x="0" y="0" width="5" height="5" rx="1" /><rect x="7" y="0" width="5" height="5" rx="1" /><rect x="0" y="7" width="5" height="5" rx="1" /><rect x="7" y="7" width="5" height="5" rx="1" /></svg>
                                                         </button>
                                                         {isColMenuOpen && createPortal(
-                                                            <div ref={colMenuRef} className="absolute z-[9999] w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl p-2 space-y-0.5 animate-in fade-in zoom-in-95 slide-in-from-top-2"
+                                                            <div ref={colMenuRef} className="absolute z-[9999] w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl p-2 space-y-0.5 animate-in fade-in zoom-in-95 slide-in-from-top-2"
                                                                 style={{
                                                                     top: menuPos.top,
                                                                     right: menuPos.right,
                                                                     transform: menuPos.showUp ? 'translateY(-100%)' : undefined
                                                                 }}>
-                                                                <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">{tp('manageColumns')}</p>
+                                                                <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] px-3 py-2">{tp('manageColumns')}</p>
                                                                 {[
                                                                     { key: 'type', label: tp('reportType') },
                                                                     { key: 'points', label: tp('points') },
@@ -755,7 +720,7 @@ export default function BehaviorPage() {
                                                                     { key: 'teacher', label: tp('recordedBy') }
                                                                 ].map(({ key, label }) => (
                                                                     <button key={key} onClick={() => setVisibleCols(p => ({ ...p, [key]: !p[key] }))} className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[var(--color-surface-alt)] transition-all group text-left">
-                                                                        <span className="text-[10px] font-bold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">{label}</span>
+                                                                        <span className="text-xs font-bold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">{label}</span>
                                                                         <div className={`w-7 h-4 rounded-full transition-all flex items-center px-0.5 ${visibleCols[key] ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-border)]'}`}>
                                                                             <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-all ${visibleCols[key] ? 'translate-x-[12px]' : 'translate-x-0'}`} />
                                                                         </div>
@@ -770,7 +735,7 @@ export default function BehaviorPage() {
                                         </thead>
                                         <tbody className="divide-y divide-[var(--color-border)]">
                                             {reports.map(r => (
-                                                <BehaviorTableRow
+                                                <TableRow
                                                     key={r.id}
                                                     r={r}
                                                     students={students}
@@ -804,7 +769,7 @@ export default function BehaviorPage() {
                 )}
 
                 {/* ── FLOATING BULK ACTION BAR ── */}
-                <BulkActionsBar
+                <ActionBar
                     selectedCount={selectedIds.length}
                     onClear={() => setSelectedIds([])}
                     title={tp('selected')}
@@ -816,7 +781,7 @@ export default function BehaviorPage() {
                             setExportScope('selected');
                             setIsExportModalOpen(true);
                         }}
-                        className="h-9 px-4 rounded-xl transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white justify-center shadow-lg shadow-emerald-500/5"
+                        className="h-9 px-4 rounded-xl transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-wide bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white justify-center shadow-lg"
                     >
                         <Download className="w-3.5 h-3.5" />
                         <span>{tp('exportData')}</span>
@@ -826,18 +791,18 @@ export default function BehaviorPage() {
                     {canInput && (
                         <button
                             onClick={() => setIsBulkDeleteOpen(true)}
-                            className="h-9 px-4 rounded-xl transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white justify-center shadow-lg shadow-red-500/5"
+                            className="h-9 px-4 rounded-xl transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-wide bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white justify-center shadow-lg"
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>{tp('delete')}</span>
                         </button>
                     )}
-                </BulkActionsBar>
+                </ActionBar>
 
                 {/* ── WIZARD FORM MODAL ── */}
                 <React.Suspense fallback={null}>
                     {hasOpenedForm && (
-                        <LazyBehaviorFormModal
+                        <LazyFormModal
                             isOpen={isModalOpen}
                             onClose={() => setIsModalOpen(false)}
                             selectedItem={selectedItem}
@@ -865,7 +830,7 @@ export default function BehaviorPage() {
                         submitting={submitting}
                     >
                         <div className="px-1">
-                            <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
+                            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
                                 {(() => {
                                     const deleteConfirmText = tp('deleteConfirmTemplate')
                                         .replace('{student}', '___STUDENT___')
@@ -874,14 +839,14 @@ export default function BehaviorPage() {
                                     return parts.map((part, i) => {
                                         if (part === '___STUDENT___') {
                                             return (
-                                                <span key={i} className="text-red-500 font-black px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">
+                                                <span key={i} className="text-red-500 font-bold px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">
                                                     {mask(students.find(s => s.id === itemToDelete?.student_id)?.name || '')}
                                                 </span>
                                             );
                                         }
                                         if (part === '___POINTS___') {
                                             return (
-                                                <span key={i} className="text-red-500 font-black px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">
+                                                <span key={i} className="text-red-500 font-bold px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">
                                                     {itemToDelete?.points > 0 ? `+${tNum(itemToDelete.points)}` : tNum(itemToDelete?.points)}
                                                 </span>
                                             );
@@ -910,8 +875,8 @@ export default function BehaviorPage() {
                     >
                         <div className="px-1 space-y-3">
                             {/* Warning text */}
-                            <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
-                                {tp('bulkDeleteWarning1')} <span className="text-red-500 font-black px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">{tNum(selectedIds.length)} {tp('reportCount')}</span> {tp('bulkDeleteWarning2')}
+                            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
+                                {tp('bulkDeleteWarning1')} <span className="text-red-500 font-bold px-1.5 py-0.5 bg-red-500/10 rounded-md border border-red-500/20">{tNum(selectedIds.length)} {tp('reportCount')}</span> {tp('bulkDeleteWarning2')}
                             </p>
 
                             {/* Preview list of reports to be deleted */}
@@ -924,16 +889,16 @@ export default function BehaviorPage() {
                                     return (
                                         <div key={id} className={`flex items-center gap-2.5 px-3 py-2 ${idx < selectedIds.length - 1 ? 'border-b border-red-500/10' : ''}`}>
                                             {/* Avatar */}
-                                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-[10px] shrink-0 ${isPos ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-600'}`}>
+                                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${isPos ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-600'}`}>
                                                 {(s?.name || '?')[0].toUpperCase()}
                                             </div>
                                             {/* Info */}
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-[11px] font-black text-[var(--color-text)] truncate">{isPrivacyMode ? mask(s?.name || '—') : (s?.name || '—')}</p>
-                                                <p className="text-[9px] text-[var(--color-text-muted)] opacity-60 truncate">{getTypeName(r.violation_type_id)}</p>
+                                                <p className="text-xs font-bold text-[var(--color-text)] truncate">{isPrivacyMode ? mask(s?.name || '—') : (s?.name || '—')}</p>
+                                                <p className="text-xs text-[var(--color-text-muted)] opacity-60 truncate">{getTypeName(r.violation_type_id)}</p>
                                             </div>
                                             {/* Points badge */}
-                                            <span className={`shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg border ${isPos ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-red-500/10 text-red-600 border-red-500/20'}`}>
+                                            <span className={`shrink-0 text-xs font-bold px-1.5 py-0.5 rounded-lg border ${isPos ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-red-500/10 text-red-600 border-red-500/20'}`}>
                                                 {isPos ? '+' : ''}{tNum(r.points)}
                                             </span>
                                         </div>
@@ -947,7 +912,7 @@ export default function BehaviorPage() {
                 {/* ── DETAIL MODAL ── */}
                 <React.Suspense fallback={null}>
                     {hasOpenedDetail && (
-                        <LazyBehaviorDetailModal
+                        <LazyDetailModal
                             isOpen={isDetailOpen}
                             onClose={() => { setIsDetailOpen(false); setDetailItem(null); }}
                             detailItem={detailItem}
@@ -965,10 +930,10 @@ export default function BehaviorPage() {
                     <React.Suspense fallback={
                         <div className="h-64 flex flex-col items-center justify-center gap-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl">
                             <Loader2 className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] animate-pulse">{t('behavior.loading')}</span>
+                            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] animate-pulse">{t('behavior.loading')}</span>
                         </div>
                     }>
-                        <LazyPointRulesTab
+                        <LazyRulesTab
                             showStats={false}
                             initialPoin={violationTypes}
                             initialClasses={classesObjects}

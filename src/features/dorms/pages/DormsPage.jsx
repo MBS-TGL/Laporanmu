@@ -14,33 +14,34 @@ import {
 import { useDormsData } from '@features/dorms/hooks/useDormsData'
 
 // UI — Modals
-import DormsAssignModal from '@features/dorms/ui/DormsAssignModal'
-import DormsExportModal from '@features/dorms/ui/DormsExportModal'
-import DormsImportModal from '@features/dorms/ui/DormsImportModal'
-import DormsBulkAssignModal from '@features/dorms/ui/DormsBulkAssignModal'
-import { DormsInventoryModal, DormsInventoryFormModal } from '@features/dorms/ui/DormsInventoryModal'
-import DormsAuditModal from '@features/dorms/ui/DormsAuditModal'
-import DormsLogModal from '@features/dorms/ui/DormsLogModal'
-import DormsMasterModal from '@features/dorms/ui/DormsMasterModal'
+import AssignModal from '@features/dorms/components/AssignModal'
+import ExportModal from '@features/dorms/components/ExportModal'
+import ImportDataModal from '@shared/components/import-export/ImportDataModal'
+import { buildImportConfig } from '@features/dorms/components/importExportConfig'
+import BulkAssign from '@features/dorms/components/BulkAssign'
+import { InventoryModal, DormsInventoryFormModal } from '@features/dorms/components/InventoryModal'
+import AuditModal from '@features/dorms/components/AuditModal'
+import LogModal from '@features/dorms/components/LogModal'
+import MasterModal from '@features/dorms/components/MasterModal'
 import {
     ConfirmEvictModal,
     ConfirmDeleteDormModal,
     ConfirmDeleteAuditModal,
     ConfirmDeleteInventoryModal
-} from '@features/dorms/ui/DormsConfirmModals'
+} from '@features/dorms/components/ConfirmModals'
 
 // UI — Tabs
-import DormTabPlotting from '@features/dorms/ui/DormTabPlotting'
-import DormTabCleanliness from '@features/dorms/ui/DormTabCleanliness'
-import DormTabMusyrif from '@features/dorms/ui/DormTabMusyrif'
-import DormTabKelola from '@features/dorms/ui/DormTabKelola'
+import TabPlotting from '@features/dorms/components/TabPlotting'
+import TabCleanliness from '@features/dorms/components/TabCleanliness'
+import TabMusyrif from '@features/dorms/components/TabMusyrif'
+import TabKelola from '@features/dorms/components/TabKelola'
 
 // Utilities
 import { getPortalContainer } from '@features/dorms/utils/dormUtils'
 
 export default function DormsPage() {
     const { addToast } = useToast()
-    const { language, t, tNum } = useLanguage()
+    const { t } = useLanguage()
 
     const [activeTab, setActiveTab] = useState('plotting') // 'plotting' | 'kebersihan' | 'musyrif' | 'kelola_kamar'
     const [isPrivacyMode, setIsPrivacyMode] = useState(false)
@@ -48,13 +49,20 @@ export default function DormsPage() {
     const [headerMenuRect, setHeaderMenuRect] = useState(null)
     const [headerMenuMounted, setHeaderMenuMounted] = useState(false)
     const headerMenuBtnRef = useRef(null)
-    const importFileInputRef = useRef(null)
 
     const data = useDormsData(addToast)
+
+    // Konfigurasi modal import (butuh daftar santri & kamar + aksi bulk-fix)
+    const importConfig = buildImportConfig({
+        students: data.students,
+        dorms: data.dorms,
+        handleBulkFix: data.handleBulkFix
+    })
 
     // Mount/unmount header dropdown with animation delay
     useEffect(() => {
         if (isHeaderMenuOpen) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi terpaksa: animasi keluar
             setHeaderMenuMounted(true)
         } else {
             const t = setTimeout(() => setHeaderMenuMounted(false), 200)
@@ -76,7 +84,7 @@ export default function DormsPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-4 sm:p-6 space-y-5">
+            <div className="space-y-5">
                 {/* --- HEADER --- */}
                 <PageHeader
                     badge={t('dorms.badge')}
@@ -112,12 +120,12 @@ export default function DormsPage() {
                                             onClick={() => setIsHeaderMenuOpen(false)}
                                         />
                                         <div
-                                            className={`fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl p-2 transition-[opacity,transform] duration-200 ease-out origin-top-right ${
+                                            className={`fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl p-2 transition-[opacity,transform] duration-200 ease-out origin-top-right ${
                                                 isHeaderMenuOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'
                                             }`}
                                             style={{ top: headerMenuRect.bottom + 8, left: Math.max(10, headerMenuRect.right - 224) }}
                                         >
-                                            <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">{t('dorms.dataOptions')}</p>
+                                            <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] px-3 py-2">{t('dorms.dataOptions')}</p>
                                             <button
                                                 onClick={() => {
                                                     setIsHeaderMenuOpen(false);
@@ -130,8 +138,8 @@ export default function DormsPage() {
                                                     <Download className="w-4 h-4" />
                                                 </div>
                                                 <div className="text-left">
-                                                    <p className="text-[11px] font-black leading-tight">{t('dorms.exportDormData')}</p>
-                                                    <p className="text-[9px] opacity-40 font-bold uppercase tracking-wider">xlsx / csv / pdf</p>
+                                                    <p className="text-xs font-bold leading-tight">{t('dorms.exportDormData')}</p>
+                                                    <p className="text-xs text-[var(--color-text-muted)] font-medium uppercase tracking-wider mt-0.5">xlsx / csv / pdf</p>
                                                 </div>
                                             </button>
                                             <div className="h-px bg-[var(--color-border)] my-1" />
@@ -143,8 +151,8 @@ export default function DormsPage() {
                                                     <Download className="w-4 h-4 rotate-180" />
                                                 </div>
                                                 <div className="text-left">
-                                                    <p className="text-[11px] font-black leading-tight">{t('dorms.importPlotting')}</p>
-                                                    <p className="text-[9px] opacity-40 font-bold uppercase tracking-wider">xlsx / csv</p>
+                                                    <p className="text-xs font-bold leading-tight">{t('dorms.importPlotting')}</p>
+                                                    <p className="text-xs text-[var(--color-text-muted)] font-medium uppercase tracking-wider mt-0.5">xlsx / csv</p>
                                                 </div>
                                             </button>
                                         </div>
@@ -164,13 +172,13 @@ export default function DormsPage() {
                                 title={isPrivacyMode ? t('dorms.privacyModeOn') : t('dorms.privacyModeOff')}
                             >
                                 {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">{t('dorms.privacy')}</span>
+                                <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">{t('dorms.privacy')}</span>
                             </button>
 
                             {/* Primary: Assign Santri */}
                             <button
                                 onClick={() => data.handleOpenAssignModal(null)}
-                                className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md shadow-[var(--color-primary)]/20 border border-white/10"
+                                className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md border border-white/10"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>{t('dorms.assignStudent')}</span>
@@ -180,7 +188,7 @@ export default function DormsPage() {
                 />
 
                 {/* --- STATS CAROUSEL / STAT CARDS --- */}
-                <StatsCarousel count={4} className="mb-5">
+                <StatsCarousel count={4}>
                     <StatCard
                         onClick={() => { setActiveTab('plotting'); data.setSelectedRoomTab('All'); }}
                         isActive={activeTab === 'plotting' && data.selectedRoomTab === 'All'}
@@ -226,14 +234,14 @@ export default function DormsPage() {
                 <div className="flex gap-1 sm:gap-1.5 p-1 rounded-2xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] w-full sm:w-fit overflow-x-auto scrollbar-hide shrink-0">
                     <button
                         onClick={() => setActiveTab('plotting')}
-                        className={`flex-1 sm:flex-none h-9 px-6 rounded-xl text-[11px] font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'plotting' ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
+                        className={`flex-1 sm:flex-none h-9 px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'plotting' ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                     >
                         <Bed className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('dorms.tabPlotting')}</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('kelola_kamar')}
-                        className={`flex-1 sm:flex-none h-9 px-6 rounded-xl text-[11px] font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'kelola_kamar' ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
+                        className={`flex-1 sm:flex-none h-9 px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === 'kelola_kamar' ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                     >
                         <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('dorms.tabManage')}</span>
@@ -242,7 +250,7 @@ export default function DormsPage() {
 
                 {/* --- ACTIVE TAB VIEWS --- */}
                 {activeTab === 'plotting' && (
-                    <DormTabPlotting
+                    <TabPlotting
                         searchQuery={data.searchQuery}
                         setSearchQuery={data.setSearchQuery}
                         selectedRoomTab={data.selectedRoomTab}
@@ -279,14 +287,14 @@ export default function DormsPage() {
                         jumpPage={data.jumpPage}
                         setJumpPage={data.setJumpPage}
                         handleBulkUnassign={data.handleBulkUnassign}
-                        setIsBulkAssignModalOpen={data.setIsBulkAssignModalOpen}
+                        setIsBulkAssignOpen={data.setIsBulkAssignOpen}
                         setSelectedBulkRoom={data.setSelectedBulkRoom}
                         students={data.students}
                     />
                 )}
 
                 {activeTab === 'kelola_kamar' && (
-                    <DormTabKelola
+                    <TabKelola
                         setEditingDorm={data.setEditingDorm}
                         setNewDorm={data.setNewDorm}
                         setIsDormModalOpen={data.setIsDormModalOpen}
@@ -301,7 +309,7 @@ export default function DormsPage() {
             </div>
 
             {/* --- MODALS --- */}
-            <DormsAssignModal
+            <AssignModal
                 isOpen={data.isAssignModalOpen}
                 onClose={() => data.setIsAssignModalOpen(false)}
                 studentToAssign={data.studentToAssign}
@@ -317,7 +325,7 @@ export default function DormsPage() {
                 submitting={data.submitting}
             />
 
-            <DormsExportModal
+            <ExportModal
                 isOpen={data.isExportModalOpen}
                 onClose={() => data.setIsExportModalOpen(false)}
                 defaultDataset={data.exportDataset}
@@ -329,7 +337,7 @@ export default function DormsPage() {
                 addToast={addToast}
             />
 
-            <DormsImportModal
+            <ImportDataModal
                 isOpen={data.isImportModalOpen}
                 onClose={() => data.setIsImportModalOpen(false)}
                 importing={data.importing}
@@ -337,15 +345,11 @@ export default function DormsPage() {
                 setImportStep={data.setImportStep}
                 importPreview={data.importPreview}
                 importFileName={data.importFileName}
-                importFileInputRef={importFileInputRef}
                 importDragOver={data.importDragOver}
                 setImportDragOver={data.setImportDragOver}
                 processImportFile={data.processImportFile}
-                students={data.students}
-                dorms={data.dorms}
                 handleDownloadTemplate={data.handleDownloadTemplate}
                 importFileHeaders={data.importFileHeaders}
-                SYSTEM_COLS={data.SYSTEM_COLS}
                 importColumnMapping={data.importColumnMapping}
                 setImportColumnMapping={data.setImportColumnMapping}
                 importRawData={data.importRawData}
@@ -363,12 +367,12 @@ export default function DormsPage() {
                 importEditCell={data.importEditCell}
                 setImportEditCell={data.setImportEditCell}
                 handleRemoveImportRow={data.handleRemoveImportRow}
-                handleBulkFix={data.handleBulkFix}
+                config={importConfig}
             />
 
-            <DormsBulkAssignModal
-                isOpen={data.isBulkAssignModalOpen}
-                onClose={() => data.setIsBulkAssignModalOpen(false)}
+            <BulkAssign
+                isOpen={data.isBulkAssignOpen}
+                onClose={() => data.setIsBulkAssignOpen(false)}
                 selectedCount={data.selectedIds.length}
                 selectedStudents={(data.students || []).filter(s => (data.selectedIds || []).includes(s.id))}
                 onRemoveStudent={(id) => data.setSelectedIds(prev => prev.filter(x => x !== id))}
@@ -379,7 +383,7 @@ export default function DormsPage() {
                 submitting={data.bulkSubmitting}
             />
 
-            <DormsInventoryModal
+            <InventoryModal
                 inventoryModalDorm={data.inventoryModalDorm}
                 setInventoryModalDorm={data.setInventoryModalDorm}
                 inventories={data.inventories}
@@ -408,7 +412,7 @@ export default function DormsPage() {
                 setEditingInventoryItem={data.setEditingInventoryItem}
             />
 
-            <DormsAuditModal
+            <AuditModal
                 isOpen={data.isAuditModalOpen}
                 onClose={() => data.setIsAuditModalOpen(false)}
                 newAudit={data.newAudit}
@@ -417,7 +421,7 @@ export default function DormsPage() {
                 onSave={data.handleSaveAudit}
             />
 
-            <DormsLogModal
+            <LogModal
                 isOpen={data.isLogModalOpen}
                 onClose={() => data.setIsLogModalOpen(false)}
                 newLog={data.newLog}
@@ -425,7 +429,7 @@ export default function DormsPage() {
                 onSave={data.handleSaveLog}
             />
 
-            <DormsMasterModal
+            <MasterModal
                 isOpen={data.isDormModalOpen}
                 onClose={() => data.setIsDormModalOpen(false)}
                 editingDorm={data.editingDorm}

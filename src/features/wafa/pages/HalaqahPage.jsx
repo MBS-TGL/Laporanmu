@@ -3,28 +3,10 @@ import {
     useMemo, memo, useDeferredValue, useTransition,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-    faChevronLeft, faChevronRight, faSave, faSpinner, faExclamationTriangle,
-    faUserCheck, faHeartPulse, faFileCircleCheck, faCircleXmark,
-    faDoorOpen, faRotateLeft, faFileExport, faCircleCheck, faCloudArrowUp,
-    faTriangleExclamation, faMagnifyingGlass, faChalkboardTeacher,
-    faCalendarDays, faChartSimple, faBolt, faChevronDown,
-    faXmark, faLightbulb, faCheck, faTableList, faArrowPointer,
-    faFloppyDisk, faArrowsRotate, faListCheck,
-    faRotateRight, faBullseye, faUsers, faPlus,
-    faCopy, faEye, faEyeSlash, faFilter, faFileImport,
-    faPrint, faBell, faStickyNote, faArrowDown, faCrosshairs,
-    faArrowTrendUp, faArrowTrendDown, faGear, faUpload,
-    faBorderAll, faList, faTableCells,
-    faKeyboard, faMagnifyingGlassPlus, faWandMagicSparkles,
-    faSearch, faPerson, faArrowRight, faLinkSlash,
-    faClockRotateLeft, faLink, faClock, faMoneyBillWave,
-    faClipboardCheck, faUserClock, faUserTie, faBookOpen,
-    faLayerGroup,
-} from '@fortawesome/free-solid-svg-icons'
+import { Bell, BookOpen, CalendarDays, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, CircleX, ClipboardCheck, Crosshair, DoorOpen, FileCheck, FileInput, HeartPulse, Layers, LayoutGrid, List, ListChecks, LoaderCircle, Plus, Presentation, RefreshCw, RotateCcw, RotateCw, Save, Search, Settings, StickyNote, TableProperties, TriangleAlert, Upload, User, UserCheck, Users, X, Eye, EyeOff } from 'lucide-react'
 import DashboardLayout from '@core/layouts/DashboardLayout'
 import Breadcrumb from '@shared/components/Breadcrumb'
+import { Modal } from '@shared/components'
 import { EmptyState } from '@shared/components/DataDisplay'
 import Pagination from '@shared/components/Pagination'
 import { useToast } from '@context/Toast'
@@ -44,11 +26,11 @@ const BULAN_NAMA = [
 const STATUS_CYCLE = ['', 'H', 'S', 'I', 'A', 'P']
 
 const STATUS_META = {
-    H: { label: 'Hadir', color: 'text-emerald-600', cellBg: 'bg-emerald-500/15', cellBorder: 'border-emerald-500/30', textColor: '#059669', icon: faUserCheck },
-    S: { label: 'Sakit', color: 'text-amber-600', cellBg: 'bg-amber-500/15', cellBorder: 'border-amber-500/30', textColor: '#d97706', icon: faHeartPulse },
-    I: { label: 'Izin', color: 'text-blue-600', cellBg: 'bg-blue-500/15', cellBorder: 'border-blue-500/30', textColor: '#2563eb', icon: faFileCircleCheck },
-    A: { label: 'Alpa', color: 'text-red-600', cellBg: 'bg-red-500/15', cellBorder: 'border-red-500/30', textColor: '#dc2626', icon: faCircleXmark },
-    P: { label: 'Pulang Awal', color: 'text-purple-600', cellBg: 'bg-purple-500/15', cellBorder: 'border-purple-500/30', textColor: '#7c3aed', icon: faDoorOpen },
+    H: { label: 'Hadir', color: 'text-emerald-600', cellBg: 'bg-emerald-500/15', cellBorder: 'border-emerald-500/30', textColor: '#059669', icon: UserCheck },
+    S: { label: 'Sakit', color: 'text-amber-600', cellBg: 'bg-amber-500/15', cellBorder: 'border-amber-500/30', textColor: '#d97706', icon: HeartPulse },
+    I: { label: 'Izin', color: 'text-blue-600', cellBg: 'bg-blue-500/15', cellBorder: 'border-blue-500/30', textColor: '#2563eb', icon: FileCheck },
+    A: { label: 'Alpa', color: 'text-red-600', cellBg: 'bg-red-500/15', cellBorder: 'border-red-500/30', textColor: '#dc2626', icon: CircleX },
+    P: { label: 'Pulang Awal', color: 'text-purple-600', cellBg: 'bg-purple-500/15', cellBorder: 'border-purple-500/30', textColor: '#7c3aed', icon: DoorOpen },
 }
 
 const STATUS_LIST = ['H', 'S', 'I', 'A', 'P']
@@ -58,14 +40,14 @@ const W_NO = 40
 const W_NAMA = 176
 
 const TABS = [
-    { key: 'teacher', label: 'Guru Pengampu', icon: faChalkboardTeacher, desc: 'Absensi guru mata pelajaran', tableName: 'teachers', typeFilter: 'guru', detailKey: 'subject', emptyLabel: 'Guru' },
-    { key: 'mentor', label: 'Mudabbir', icon: faUserClock, desc: 'Absensi pembimbing dari siswa hafidz', tableName: 'students', typeFilter: null, detailKey: 'group_name', emptyLabel: 'Mudabbir' },
-    { key: 'student', label: 'Siswa', icon: faUsers, desc: 'Absensi santri harian', tableName: 'students', typeFilter: null, detailKey: 'class_name', emptyLabel: 'Santri' },
+    { key: 'teacher', label: 'Guru Pengampu', icon: Presentation, desc: 'Absensi guru mata pelajaran', tableName: 'teachers', typeFilter: 'guru', detailKey: 'subject', emptyLabel: 'Guru' },
+    { key: 'mentor', label: 'Mudabbir', icon: User, desc: 'Absensi pembimbing dari siswa hafidz', tableName: 'students', typeFilter: null, detailKey: 'group_name', emptyLabel: 'Mudabbir' },
+    { key: 'student', label: 'Siswa', icon: Users, desc: 'Absensi santri harian', tableName: 'students', typeFilter: null, detailKey: 'class_name', emptyLabel: 'Santri' },
 ]
 
 const SESSIONS = [
-    { key: 'mengaji', label: 'Mengaji Wafa', time: '07:30 - 08:10', icon: faBookOpen },
-    { key: 'tahfidz', label: 'Tahfidz', time: '14:05 - 14:45', icon: faLayerGroup },
+    { key: 'mengaji', label: 'Mengaji Wafa', time: '07:30 - 08:10', icon: BookOpen },
+    { key: 'tahfidz', label: 'Tahfidz', time: '14:05 - 14:45', icon: Layers },
 ]
 
 const STATUS_COLORS = {
@@ -152,7 +134,7 @@ const DayCell = memo(({ status, weekend, invalid, isToday, isFocused, onMouseDow
                 </div>
             )}
             <div
-                className={`w-full h-full flex items-center justify-center text-[11px] font-black transition-all duration-75 hover:brightness-90 active:scale-90 ${meta ? meta.color : weekend ? 'text-[var(--color-text-muted)]/20' : 'text-transparent hover:text-[var(--color-text-muted)]/30'}`}
+                className={`w-full h-full flex items-center justify-center text-xs font-bold transition-all duration-75 hover:brightness-90 active:scale-90 ${meta ? meta.color : weekend ? 'text-[var(--color-text-muted)]/20' : 'text-transparent hover:text-[var(--color-text-muted)]/30'}`}
                 style={{ height: 28 }}
             >
                 {status || (weekend ? '·' : '')}
@@ -164,7 +146,7 @@ const DayCell = memo(({ status, weekend, invalid, isToday, isFocused, onMouseDow
 
 // ─── Row (per item) ──────────────────────────────────────────────────────────
 
-const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCellMouseDown, onCellMouseEnter, onRowFill, onNoteClick, note, hideWeekend, focusedDay, alpaThreshold, hadirThreshold, visibleDays }) => {
+const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCellMouseDown, onCellMouseEnter, onRowFill, onNoteClick, note, focusedDay, alpaThreshold, hadirThreshold, visibleDays }) => {
     const sum = useMemo(() => summarize(days, tahun, bulan), [days, tahun, bulan])
     const weekdays = useMemo(() => countWeekdays(tahun, bulan), [tahun, bulan])
     const pct = weekdays > 0 ? Math.round((sum.H / weekdays) * 100) : 0
@@ -183,7 +165,7 @@ const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCel
                 textAlign: 'center',
                 boxShadow: '2px 0 4px -2px rgba(0,0,0,0.06)',
             }}>
-                <div className="w-6 h-6 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-[10px] font-black text-[var(--color-text-muted)] mx-auto">
+                <div className="w-6 h-6 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-xs font-bold text-[var(--color-text-muted)] mx-auto">
                     {idx + 1}
                 </div>
             </td>
@@ -206,18 +188,18 @@ const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCel
             >
                 <div className="flex items-center justify-between gap-1">
                     <div className="min-w-0">
-                        <p className="text-[12px] font-bold text-[var(--color-text)] truncate group-hover:text-[var(--color-primary)] transition-colors">{item.name}</p>
+                        <p className="text-xs font-bold text-[var(--color-text)] truncate group-hover:text-[var(--color-primary)] transition-colors">{item.name}</p>
                         {alertAlpa
-                            ? <p className="text-[9px] font-black text-red-500 flex items-center gap-1 mt-0.5">
-                                <FontAwesomeIcon icon={faTriangleExclamation} className="text-[8px]" />Alpa {sum.A}×
+                            ? <p className="text-xs font-bold text-red-500 flex items-center gap-1 mt-0.5">
+                                <TriangleAlert className="w-4 h-4" />Alpa {sum.A}×
                             </p>
                             : alertHadir
-                                ? <p className="text-[9px] font-black text-amber-500 flex items-center gap-1 mt-0.5">
-                                    <FontAwesomeIcon icon={faBell} className="text-[8px]" />Hadir {pct}%
+                                ? <p className="text-xs font-bold text-amber-500 flex items-center gap-1 mt-0.5">
+                                    <Bell className="w-4 h-4" />Hadir {pct}%
                                 </p>
                                 : item.nisn
-                                    ? <p className="text-[9px] text-[var(--color-text-muted)] truncate">{item.nisn}</p>
-                                    : <p className="text-[9px] text-[var(--color-text-muted)] truncate">{item.detail}</p>
+                                    ? <p className="text-xs text-[var(--color-text-muted)] truncate">{item.nisn}</p>
+                                    : <p className="text-xs text-[var(--color-text-muted)] truncate">{item.detail}</p>
                         }
                     </div>
                     <div className="w-5 shrink-0">
@@ -226,7 +208,7 @@ const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCel
                             className={`w-5 h-5 rounded flex items-center justify-center transition-all ${hasNote ? 'text-amber-500' : 'opacity-0 group-hover:opacity-40 text-[var(--color-text-muted)]'}`}
                             title={hasNote ? `Catatan: ${note}` : 'Tambah catatan'}
                         >
-                            <FontAwesomeIcon icon={faStickyNote} className="text-[8px]" />
+                            <StickyNote className="w-4 h-4" />
                         </button>
                     </div>
                 </div>
@@ -260,7 +242,7 @@ const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCel
                             boxShadow: i === 0 ? '-4px 0 8px -4px rgba(0,0,0,0.08)' : 'none'
                         }}
                     >
-                        <span className={`text-[10px] font-black ${STATUS_META[s].color} ${sum[s] === 0 ? 'opacity-20' : ''}`}>
+                        <span className={`text-xs font-bold ${STATUS_META[s].color} ${sum[s] === 0 ? 'opacity-20' : ''}`}>
                             {sum[s]}
                         </span>
                     </td>
@@ -279,7 +261,7 @@ const Row = memo(({ item, idx, days, tahun, bulan, daysInMonth, todayDate, onCel
                 }}
             >
                 <div className="flex flex-col items-center gap-0.5 py-1">
-                    <span className={`text-[10px] font-black tabular-nums ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>
+                    <span className={`text-xs font-bold tabular-nums ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>
                         {pct}%
                     </span>
                     <div className="w-5 h-0.5 rounded-full bg-[var(--color-border)] overflow-hidden">
@@ -358,7 +340,7 @@ function RowSkeleton({ colCount = 31 }) {
 
 // ─── MassActionDropdown ───────────────────────────────────────────────────────
 
-function MassActionDropdown({ items, dataMap, setDataMap, tahun, bulan, daysInMonth, onDirty, addToast, tabKey, activeSession }) {
+function MassActionDropdown({ items, setDataMap, tahun, bulan, daysInMonth, onDirty, addToast, tabKey, activeSession }) {
     const [open, setOpen] = useState(false)
     const [menuPos, setMenuPos] = useState({ x: 0, y: 0 })
     const btnRef = useRef(null)
@@ -425,23 +407,23 @@ function MassActionDropdown({ items, dataMap, setDataMap, tahun, bulan, daysInMo
     return (
         <>
             <button ref={btnRef} type="button" onClick={handleToggle}
-                className="h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
-                <FontAwesomeIcon icon={faListCheck} className="text-[9px]" />
+                className="h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
+                <ListChecks className="w-4 h-4" />
                 Aksi Massal
-                <FontAwesomeIcon icon={faChevronDown} className={`text-[8px] transition-transform ${open ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
 
             {open && createPortal(
                 <div ref={menuRef} style={{
                     position: 'fixed', left: Math.min(menuPos.x, window.innerWidth - 216), top: menuPos.y, zIndex: 9999, width: 208,
-                }} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl overflow-hidden py-1">
-                    <p className="px-3 pt-1.5 pb-1 text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
+                }} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl overflow-hidden py-1">
+                    <p className="px-3 pt-1.5 pb-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         Isi semua hari kerja dengan:
                     </p>
                     {STATUS_LIST.map(s => (
                         <button key={s} onClick={() => applyAll(s)}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] font-bold hover:bg-[var(--color-surface-alt)] transition-colors text-left">
-                            <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black border ${STATUS_META[s].cellBg} ${STATUS_META[s].color.replace('text-', 'border-').replace('600', '500/30')}`}>
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold hover:bg-[var(--color-surface-alt)] transition-colors text-left">
+                            <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold border ${STATUS_META[s].cellBg} ${STATUS_META[s].color.replace('text-', 'border-').replace('600', '500/30')}`}>
                                 {s}
                             </span>
                             <span className={STATUS_META[s].color}>{STATUS_META[s].label}</span>
@@ -449,9 +431,9 @@ function MassActionDropdown({ items, dataMap, setDataMap, tahun, bulan, daysInMo
                     ))}
                     <div className="my-1 border-t border-[var(--color-border)]" />
                     <button onClick={handleReset}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] font-bold hover:bg-red-500/5 transition-colors text-left text-red-500">
-                        <span className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] bg-red-500/10 border border-red-500/20">
-                            <FontAwesomeIcon icon={faArrowsRotate} className="text-[9px]" />
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold hover:bg-red-500/5 transition-colors text-left text-red-500">
+                        <span className="w-6 h-6 rounded-lg flex items-center justify-center text-xs bg-red-500/10 border border-red-500/20">
+                            <RefreshCw className="w-4 h-4" />
                         </span>
                         Reset Semua
                     </button>
@@ -480,12 +462,12 @@ function NotePopup({ item, note, x, y, onSave, onClose }) {
             borderRadius: 14, boxShadow: '0 8px 32px rgba(0,0,0,0.14)', overflow: 'hidden',
         }}>
             <div style={{ padding: '8px 12px 6px', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <FontAwesomeIcon icon={faStickyNote} style={{ fontSize: 10, color: '#f59e0b' }} />
+                <StickyNote style={{ fontSize: 10, color: '#f59e0b' }} className="w-4 h-4" />
                 <p style={{ fontSize: 11, fontWeight: 900, color: 'var(--color-text)', margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     Catatan — {item.name.split(' ')[0]}
                 </p>
                 <button onClick={() => { onSave(val); onClose() }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}>
-                    <FontAwesomeIcon icon={faXmark} style={{ fontSize: 10, color: 'var(--color-text-muted)' }} />
+                    <X style={{ fontSize: 10, color: 'var(--color-text-muted)' }} className="w-4 h-4" />
                 </button>
             </div>
             <div style={{ padding: 12 }}>
@@ -519,7 +501,7 @@ function NotePopup({ item, note, x, y, onSave, onClose }) {
 
 // ─── ImportModal ──────────────────────────────────────────────────────────────
 
-function ImportModal({ itemList, tahun, bulan, daysInMonth, onImport, onClose }) {
+function ImportModal({ isOpen, itemList, tahun, bulan, daysInMonth, onImport, onClose }) {
     const [file, setFile] = useState(null)
     const [preview, setPreview] = useState(null)
     const [loading, setLoading] = useState(false)
@@ -565,70 +547,64 @@ function ImportModal({ itemList, tahun, bulan, daysInMonth, onImport, onClose })
         setLoading(false)
     }
 
-    return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-            onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-            <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[85vh]">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center">
-                            <FontAwesomeIcon icon={faFileImport} className="text-blue-500 text-sm" />
-                        </div>
-                        <div>
-                            <p className="text-[13px] font-black text-[var(--color-text)]">Import Absensi</p>
-                            <p className="text-[10px] text-[var(--color-text-muted)]">Upload file Excel/CSV {BULAN_NAMA[bulan]} {tahun}</p>
-                        </div>
-                    </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-[var(--color-surface-alt)] flex items-center justify-center">
-                        <FontAwesomeIcon icon={faXmark} className="text-[var(--color-text-muted)]" />
-                    </button>
-                </div>
-                <div className="p-5 overflow-y-auto flex-1 space-y-4">
-                    <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20">
-                        <p className="text-[10px] font-black text-blue-600 mb-1">Format yang didukung:</p>
-                        <p className="text-[10px] text-[var(--color-text-muted)] leading-relaxed">
-                            Baris pertama = header. Harus ada kolom <strong>Nama</strong>. Kolom tanggal = angka (1, 2, 3, ...).
-                            Nilai: <strong>H</strong> Hadir · <strong>S</strong> Sakit · <strong>I</strong> Izin · <strong>A</strong> Alpa · <strong>P</strong> Pulang Awal.
-                        </p>
-                    </div>
-                    <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/3 transition-all cursor-pointer">
-                        <FontAwesomeIcon icon={faUpload} className="text-2xl text-[var(--color-text-muted)]" />
-                        <p className="text-[12px] font-bold text-[var(--color-text-muted)]">
-                            {file ? file.name : 'Klik atau seret file di sini'}
-                        </p>
-                        <p className="text-[10px] text-[var(--color-text-muted)]">.xlsx, .xls, .csv</p>
-                        <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e => handleFile(e.target.files[0])} />
-                    </label>
-                    {loading && <div className="flex items-center justify-center gap-2 py-4"><FontAwesomeIcon icon={faSpinner} className="animate-spin text-[var(--color-primary)]" /><span className="text-[11px] text-[var(--color-text-muted)]">Membaca file...</span></div>}
-                    {error && <div className="p-3 rounded-xl bg-red-500/8 border border-red-500/20 text-[11px] font-bold text-red-600">{error}</div>}
-                    {preview && (
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-black text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-md">{preview.matched.length} cocok</span>
-                                {preview.unmatched.length > 0 && <span className="text-[10px] font-black text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-md">{preview.unmatched.length} tidak ditemukan</span>}
-                            </div>
-                            {preview.unmatched.length > 0 && (
-                                <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
-                                    <p className="text-[9px] font-black text-amber-600 mb-1 uppercase tracking-wider">Tidak ditemukan di daftar:</p>
-                                    {preview.unmatched.slice(0, 5).map((n, i) => <p key={i} className="text-[10px] text-[var(--color-text-muted)]">· {n}</p>)}
-                                    {preview.unmatched.length > 5 && <p className="text-[9px] text-[var(--color-text-muted)]">...dan {preview.unmatched.length - 5} lainnya</p>}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-                <div className="px-5 py-3 border-t border-[var(--color-border)] flex gap-2 justify-end">
-                    <button onClick={onClose} className="h-9 px-4 rounded-xl border border-[var(--color-border)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Batal</button>
+    return (
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Import Absensi"
+            description={`Upload file Excel/CSV ${BULAN_NAMA[bulan]} ${tahun}`}
+            icon={FileInput}
+            iconBg="bg-blue-500/10"
+            iconColor="text-blue-500"
+            size="md"
+            mobileVariant="bottom-sheet"
+            footer={
+                <div className="flex gap-2 justify-end w-full">
+                    <button onClick={onClose} className="h-9 px-4 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Batal</button>
                     <button disabled={!preview || preview.matched.length === 0}
                         onClick={() => { onImport(preview.matched); onClose() }}
-                        className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black disabled:opacity-40 hover:opacity-90 transition-all flex items-center gap-2">
-                        <FontAwesomeIcon icon={faCheck} className="text-[9px]" />
+                        className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold disabled:opacity-40 hover:opacity-90 transition-all flex items-center gap-2">
+                        <Check className="w-4 h-4" />
                         Terapkan ({preview?.matched.length || 0})
                     </button>
                 </div>
+            }
+        >
+            <div className="space-y-4">
+                <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20">
+                    <p className="text-xs font-bold text-blue-600 mb-1">Format yang didukung:</p>
+                    <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+                        Baris pertama = header. Harus ada kolom <strong>Nama</strong>. Kolom tanggal = angka (1, 2, 3, ...).
+                        Nilai: <strong>H</strong> Hadir · <strong>S</strong> Sakit · <strong>I</strong> Izin · <strong>A</strong> Alpa · <strong>P</strong> Pulang Awal.
+                    </p>
+                </div>
+                <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/3 transition-all cursor-pointer">
+                    <Upload className="w-6 h-6 text-[var(--color-text-muted)]" />
+                    <p className="text-xs font-bold text-[var(--color-text-muted)]">
+                        {file ? file.name : 'Klik atau seret file di sini'}
+                    </p>
+                    <p className="text-xs text-[var(--color-text-muted)]">.xlsx, .xls, .csv</p>
+                    <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e => handleFile(e.target.files[0])} />
+                </label>
+                {loading && <div className="flex items-center justify-center gap-2 py-4"><LoaderCircle className="w-4 h-4 animate-spin text-[var(--color-primary)]" /><span className="text-xs text-[var(--color-text-muted)]">Membaca file...</span></div>}
+                {error && <div className="p-3 rounded-xl bg-red-500/8 border border-red-500/20 text-xs font-bold text-red-600">{error}</div>}
+                {preview && (
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-md">{preview.matched.length} cocok</span>
+                            {preview.unmatched.length > 0 && <span className="text-xs font-bold text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-md">{preview.unmatched.length} tidak ditemukan</span>}
+                        </div>
+                        {preview.unmatched.length > 0 && (
+                            <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
+                                <p className="text-xs font-bold text-amber-600 mb-1 uppercase tracking-wider">Tidak ditemukan di daftar:</p>
+                                {preview.unmatched.slice(0, 5).map((n, i) => <p key={i} className="text-xs text-[var(--color-text-muted)]">· {n}</p>)}
+                                {preview.unmatched.length > 5 && <p className="text-xs text-[var(--color-text-muted)]">...dan {preview.unmatched.length - 5} lainnya</p>}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
-        </div>,
-        document.body
+        </Modal>
     )
 }
 
@@ -639,44 +615,44 @@ function AlertThresholdModal({ threshold, onSave, onClose }) {
     const [alpa, setAlpa] = useState(threshold.alpa)
     const [hadirPct, setHadirPct] = useState(threshold.hadirPct)
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
             onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-            <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-2xl w-full max-w-xs overflow-hidden">
+            <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-xl w-full max-w-xs overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
                     <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center">
-                            <FontAwesomeIcon icon={faBell} className="text-amber-500 text-sm" />
+                            <Bell className="w-4 h-4 text-amber-500" />
                         </div>
                         <div>
-                            <p className="text-[13px] font-black text-[var(--color-text)]">Ambang Batas Alert</p>
-                            <p className="text-[10px] text-[var(--color-text-muted)]">Tampilkan notifikasi otomatis</p>
+                            <p className="text-sm font-bold text-[var(--color-text)]">Ambang Batas Alert</p>
+                            <p className="text-xs text-[var(--color-text-muted)]">Tampilkan notifikasi otomatis</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-[var(--color-surface-alt)] flex items-center justify-center">
-                        <FontAwesomeIcon icon={faXmark} className="text-[var(--color-text-muted)]" />
+                        <X className="w-4 h-4 text-[var(--color-text-muted)]" />
                     </button>
                 </div>
                 <div className="p-5 space-y-4">
                     <div>
-                        <label className="block text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
                             Alpa ≥ <span className="text-red-600 text-[14px] ml-1">{alpa}</span> hari → merah
                         </label>
                         <input type="range" min={1} max={10} value={alpa} onChange={e => setAlpa(+e.target.value)} className="w-full accent-red-500 h-1.5 cursor-pointer" />
-                        <div className="flex justify-between text-[9px] text-[var(--color-text-muted)] mt-1"><span>1</span><span>5</span><span>10</span></div>
+                        <div className="flex justify-between text-xs text-[var(--color-text-muted)] mt-1"><span>1</span><span>5</span><span>10</span></div>
                     </div>
                     <div>
-                        <label className="block text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
                             Kehadiran &lt; <span className="text-amber-600 text-[14px] ml-1">{hadirPct}%</span> → kuning
                         </label>
                         <input type="range" min={30} max={90} step={5} value={hadirPct} onChange={e => setHadirPct(+e.target.value)} className="w-full accent-amber-500 h-1.5 cursor-pointer" />
-                        <div className="flex justify-between text-[9px] text-[var(--color-text-muted)] mt-1"><span>30%</span><span>60%</span><span>90%</span></div>
+                        <div className="flex justify-between text-xs text-[var(--color-text-muted)] mt-1"><span>30%</span><span>60%</span><span>90%</span></div>
                     </div>
                 </div>
                 <div className="px-5 py-3 border-t border-[var(--color-border)] flex gap-2 justify-end">
-                    <button onClick={onClose} className="h-9 px-4 rounded-xl border border-[var(--color-border)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Batal</button>
+                    <button onClick={onClose} className="h-9 px-4 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Batal</button>
                     <button onClick={() => { onSave({ alpa, hadirPct }); onClose() }}
-                        className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black hover:opacity-90 transition-all flex items-center gap-2">
-                        <FontAwesomeIcon icon={faCheck} className="text-[9px]" /> Simpan
+                        className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold hover:opacity-90 transition-all flex items-center gap-2">
+                        <Check className="w-4 h-4" /> Simpan
                     </button>
                 </div>
             </div>
@@ -715,7 +691,7 @@ function ColFillPopup({ day, dow, x, y, onFill, onClear, onClose, itemCount }) {
                     <button key={s} onClick={() => { onFill(s); onClose() }}
                         className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--color-surface-alt)] transition-colors text-left"
                         style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                        <span className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black border ${STATUS_META[s].cellBg} ${STATUS_META[s].color}`} style={{ flexShrink: 0 }}>{s}</span>
+                        <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold border ${STATUS_META[s].cellBg} ${STATUS_META[s].color}`} style={{ flexShrink: 0 }}>{s}</span>
                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text)' }}>{STATUS_META[s].label}</span>
                     </button>
                 ))}
@@ -724,7 +700,7 @@ function ColFillPopup({ day, dow, x, y, onFill, onClear, onClose, itemCount }) {
                     className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-red-500/5 transition-colors text-left"
                     style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                     <span className="w-6 h-6 rounded-md flex items-center justify-center bg-[var(--color-surface-alt)] border border-[var(--color-border)]" style={{ flexShrink: 0 }}>
-                        <FontAwesomeIcon icon={faArrowsRotate} style={{ fontSize: 9, color: 'var(--color-text-muted)' }} />
+                        <RefreshCw style={{ fontSize: 9, color: 'var(--color-text-muted)' }} className="w-4 h-4" />
                     </span>
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>Kosongkan hari ini</span>
                 </button>
@@ -764,7 +740,7 @@ function RowFillPopup({ item, x, y, onFill, onClear, onClose, weekdays }) {
                     <button key={s} onClick={() => { onFill(s); onClose() }}
                         className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--color-surface-alt)] transition-colors text-left"
                         style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                        <span className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black border ${STATUS_META[s].cellBg} ${STATUS_META[s].color}`} style={{ flexShrink: 0 }}>{s}</span>
+                        <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold border ${STATUS_META[s].cellBg} ${STATUS_META[s].color}`} style={{ flexShrink: 0 }}>{s}</span>
                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text)' }}>{STATUS_META[s].label}</span>
                     </button>
                 ))}
@@ -773,7 +749,7 @@ function RowFillPopup({ item, x, y, onFill, onClear, onClose, weekdays }) {
                     className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-red-500/5 transition-colors text-left"
                     style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                     <span className="w-6 h-6 rounded-md flex items-center justify-center bg-[var(--color-surface-alt)] border border-[var(--color-border)]" style={{ flexShrink: 0 }}>
-                        <FontAwesomeIcon icon={faArrowsRotate} style={{ fontSize: 9, color: 'var(--color-text-muted)' }} />
+                        <RefreshCw style={{ fontSize: 9, color: 'var(--color-text-muted)' }} className="w-4 h-4" />
                     </span>
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>Reset baris ini</span>
                 </button>
@@ -788,21 +764,21 @@ function RowFillPopup({ item, x, y, onFill, onClear, onClose, weekdays }) {
 
 function ConfirmModal({ message, confirmLabel = 'Lanjutkan', onConfirm, onCancel }) {
     return (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/40"
             onClick={e => { if (e.target === e.currentTarget) onCancel() }}>
-            <div className="w-full max-w-xs bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-2xl overflow-hidden">
+            <div className="w-full max-w-xs bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-xl overflow-hidden">
                 <div className="flex items-start gap-3 px-5 pt-5 pb-4">
                     <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                        <FontAwesomeIcon icon={faTriangleExclamation} className="text-amber-500 text-[13px]" />
+                        <TriangleAlert className="w-4 h-4 text-amber-500" />
                     </div>
                     <div>
-                        <p className="text-[13px] font-black text-[var(--color-text)]">Ada perubahan belum disimpan</p>
-                        <p className="text-[11px] text-[var(--color-text-muted)] mt-1">{message}</p>
+                        <p className="text-sm font-bold text-[var(--color-text)]">Ada perubahan belum disimpan</p>
+                        <p className="text-xs text-[var(--color-text-muted)] mt-1">{message}</p>
                     </div>
                 </div>
                 <div className="flex gap-2 px-5 pb-4">
-                    <button onClick={onCancel} className="flex-1 h-9 rounded-xl border border-[var(--color-border)] text-[11px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all">Batal</button>
-                    <button onClick={onConfirm} className="flex-1 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black transition-all">{confirmLabel}</button>
+                    <button onClick={onCancel} className="flex-1 h-9 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all">Batal</button>
+                    <button onClick={onConfirm} className="flex-1 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all">{confirmLabel}</button>
                 </div>
             </div>
         </div>
@@ -830,8 +806,8 @@ function MobileCardView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
 
     if (items.length === 0) return (
         <div className="py-16 flex flex-col items-center gap-2 text-[var(--color-text-muted)]">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-2xl opacity-20" />
-            <p className="text-[12px] font-bold">Tidak ada data</p>
+            <Search className="w-6 h-6 opacity-20" />
+            <p className="text-xs font-bold">Tidak ada data</p>
         </div>
     )
 
@@ -849,27 +825,27 @@ function MobileCardView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
                     <div key={item.id} className={`rounded-2xl border bg-[var(--color-surface)] overflow-hidden ${alertAlpa ? 'border-red-300/60' : alertHadir ? 'border-amber-300/60' : 'border-[var(--color-border)]'}`}>
                         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]/40">
                             <div className="flex items-center gap-2 min-w-0">
-                                <div className="w-6 h-6 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-[9px] font-black text-[var(--color-text-muted)] shrink-0">{idx + 1}</div>
+                                <div className="w-6 h-6 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-xs font-bold text-[var(--color-text-muted)] shrink-0">{idx + 1}</div>
                                 <div className="min-w-0">
-                                    <p className="text-[13px] font-bold text-[var(--color-text)] truncate">{item.name}</p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] truncate">{item.detail}</p>
+                                    <p className="text-sm font-bold text-[var(--color-text)] truncate">{item.name}</p>
+                                    <p className="text-xs text-[var(--color-text-muted)] truncate">{item.detail}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                                 {alertAlpa && (
-                                    <span className="text-[9px] font-black text-red-500 flex items-center gap-0.5 bg-red-500/10 px-1.5 py-0.5 rounded-md">
-                                        <FontAwesomeIcon icon={faTriangleExclamation} className="text-[7px]" />Alpa {sum.A}×
+                                    <span className="text-xs font-bold text-red-500 flex items-center gap-0.5 bg-red-500/10 px-1.5 py-0.5 rounded-md">
+                                        <TriangleAlert className="w-4 h-4" />Alpa {sum.A}×
                                     </span>
                                 )}
                                 {alertHadir && !alertAlpa && (
-                                    <span className="text-[9px] font-black text-amber-500 flex items-center gap-0.5 bg-amber-500/10 px-1.5 py-0.5 rounded-md">
-                                        <FontAwesomeIcon icon={faBell} className="text-[7px]" />Hadir {pct}%
+                                    <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5 bg-amber-500/10 px-1.5 py-0.5 rounded-md">
+                                        <Bell className="w-4 h-4" />Hadir {pct}%
                                     </span>
                                 )}
-                                <span className={`text-[10px] font-black ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>{pct}%</span>
+                                <span className={`text-xs font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>{pct}%</span>
                                 <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onNoteClick?.({ item, x: r.left, y: r.bottom }) }}
                                     className={`w-6 h-6 rounded-md flex items-center justify-center ml-1 transition-all ${hasNote ? 'text-amber-500 bg-amber-500/10' : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'}`}>
-                                    <FontAwesomeIcon icon={faStickyNote} className="text-[9px]" />
+                                    <StickyNote className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
@@ -883,7 +859,7 @@ function MobileCardView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
                                         <button key={d}
                                             onClick={() => onCellClick(item.id, d)}
                                             style={s ? { background: STATUS_COLORS[s]?.bg, border: `1.5px solid ${STATUS_COLORS[s]?.border}` } : { background: weekend ? 'var(--color-surface-alt)' : 'var(--color-surface)', border: '1px solid var(--color-border)' }}
-                                            className={`w-7 h-7 rounded-lg text-[10px] font-black transition-all active:scale-90 flex items-center justify-center ${isToday ? 'ring-1 ring-indigo-400' : ''}`}>
+                                            className={`w-7 h-7 rounded-lg text-xs font-bold transition-all active:scale-90 flex items-center justify-center ${isToday ? 'ring-1 ring-indigo-400' : ''}`}>
                                             <span style={{ color: s ? STATUS_COLORS[s]?.text : weekend ? 'var(--color-text-muted)' : 'var(--color-text-muted)', opacity: s ? 1 : 0.4 }}>
                                                 {s || d}
                                             </span>
@@ -902,7 +878,7 @@ function MobileCardView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
 
 // ─── MobileListView ───────────────────────────────────────────────────────────
 
-function MobileListView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, onCellClick, notesMap, onNoteClick, alpaThreshold, hadirThreshold, loadingData }) {
+function MobileListView({ items, dataMap, tahun, bulan, daysInMonth, notesMap, alpaThreshold, hadirThreshold, loadingData }) {
     const weekdays = useMemo(() => countWeekdays(tahun, bulan), [tahun, bulan])
 
     if (loadingData) return (
@@ -919,8 +895,8 @@ function MobileListView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
 
     if (items.length === 0) return (
         <div className="py-16 flex flex-col items-center gap-2 text-[var(--color-text-muted)]">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-2xl opacity-20" />
-            <p className="text-[12px] font-bold">Tidak ada data</p>
+            <Search className="w-6 h-6 opacity-20" />
+            <p className="text-xs font-bold">Tidak ada data</p>
         </div>
     )
 
@@ -936,36 +912,36 @@ function MobileListView({ items, dataMap, tahun, bulan, daysInMonth, todayDate, 
 
                 return (
                     <div key={item.id} className={`flex items-center gap-2.5 px-4 py-2.5 ${alertAlpa ? 'bg-red-500/[0.03]' : alertHadir ? 'bg-amber-500/[0.03]' : ''}`}>
-                        <div className="w-5 h-5 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-[8px] font-black text-[var(--color-text-muted)] shrink-0">{idx + 1}</div>
+                        <div className="w-5 h-5 rounded-full bg-[var(--color-surface-alt)] border border-[var(--color-border)] flex items-center justify-center text-xs font-bold text-[var(--color-text-muted)] shrink-0">{idx + 1}</div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1">
-                                <p className="text-[12px] font-bold text-[var(--color-text)] truncate">{item.name}</p>
-                                {hasNote && <FontAwesomeIcon icon={faStickyNote} className="text-[8px] text-amber-500 shrink-0" />}
+                                <p className="text-xs font-bold text-[var(--color-text)] truncate">{item.name}</p>
+                                {hasNote && <StickyNote className="w-4 h-4 text-amber-500 shrink-0" />}
                             </div>
-                            <p className="text-[9px] text-[var(--color-text-muted)] truncate">{item.detail}</p>
+                            <p className="text-xs text-[var(--color-text-muted)] truncate">{item.detail}</p>
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0">
                             {STATUS_LIST.map(s => {
                                 const total = sum[s] || 0
                                 return (
                                     <div key={s} className="flex flex-col items-center">
-                                        <span className={`text-[10px] font-black ${STATUS_META[s].color} ${total === 0 ? 'opacity-20' : ''}`}>{total}</span>
+                                        <span className={`text-xs font-bold ${STATUS_META[s].color} ${total === 0 ? 'opacity-20' : ''}`}>{total}</span>
                                         <span className="text-[7px] text-[var(--color-text-muted)]">{s}</span>
                                     </div>
                                 )
                             })}
                             <div className="flex flex-col items-center ml-1">
                                 {alertAlpa && (
-                                    <span className="text-[7px] font-black text-red-500 flex items-center gap-0.5">
-                                        <FontAwesomeIcon icon={faTriangleExclamation} className="text-[6px]" />Alpa {sum.A}×
+                                    <span className="text-[7px] font-bold text-red-500 flex items-center gap-0.5">
+                                        <TriangleAlert className="w-4 h-4" />Alpa {sum.A}×
                                     </span>
                                 )}
                                 {alertHadir && !alertAlpa && (
-                                    <span className="text-[7px] font-black text-amber-500 flex items-center gap-0.5">
-                                        <FontAwesomeIcon icon={faBell} className="text-[6px]" />Hadir {pct}%
+                                    <span className="text-[7px] font-bold text-amber-500 flex items-center gap-0.5">
+                                        <Bell className="w-4 h-4" />Hadir {pct}%
                                     </span>
                                 )}
-                                <span className={`text-[10px] font-black ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>{pct}%</span>
+                                <span className={`text-xs font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}`}>{pct}%</span>
                                 <span className="text-[7px] text-[var(--color-text-muted)]">%</span>
                             </div>
                         </div>
@@ -1042,25 +1018,25 @@ function GroupManageModal({ groups, teacherList, studentList, onClose, onRefresh
             await supabase.from('wafa_groups').update({ deleted_at: new Date().toISOString() }).eq('id', g.id)
             addToast('Kelompok dihapus', 'success')
             await onRefresh()
-        } catch (err) { addToast('Gagal hapus', 'error') }
+        } catch { addToast('Gagal hapus', 'error') }
     }
 
     return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" onClick={onClose}>
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-            <div className="relative bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="absolute inset-0 bg-black/40" />
+            <div className="relative bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
                     <div>
-                        <h2 className="text-sm font-black text-[var(--color-text)]">
+                        <h2 className="text-sm font-bold text-[var(--color-text)]">
                             {mode === 'list' ? 'Kelola Kelompok Bimbingan' : mode === 'create' ? 'Buat Kelompok Baru' : 'Edit Kelompok'}
                         </h2>
-                        <p className="text-[10px] text-[var(--color-text-muted)] font-medium mt-0.5">
+                        <p className="text-xs text-[var(--color-text-muted)] font-medium mt-0.5">
                             {mode === 'list' ? `${groups.length} kelompok terdaftar` : 'Atur guru, mudabbir & siswa'}
                         </p>
                     </div>
                     <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all">
-                        <FontAwesomeIcon icon={faXmark} />
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
@@ -1069,22 +1045,22 @@ function GroupManageModal({ groups, teacherList, studentList, onClose, onRefresh
                     {mode === 'list' ? (
                         <>
                             <button onClick={startCreate}
-                                className="w-full h-10 rounded-xl border-2 border-dashed border-[var(--color-border)] text-[11px] font-black text-[var(--color-text-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-all flex items-center justify-center gap-2 mb-4">
-                                <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+                                className="w-full h-10 rounded-xl border-2 border-dashed border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-all flex items-center justify-center gap-2 mb-4">
+                                <Plus className="w-4 h-4" />
                                 Buat Kelompok Baru
                             </button>
                             {groups.length === 0 ? (
-                                <p className="text-center text-[11px] text-[var(--color-text-muted)] py-8">Belum ada kelompok</p>
+                                <p className="text-center text-xs text-[var(--color-text-muted)] py-8">Belum ada kelompok</p>
                             ) : (
                                 <div className="space-y-2">
                                     {groups.map(g => (
                                         <div key={g.id} className="flex items-center gap-3 p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/30 hover:shadow-sm transition-all">
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-[12px] font-black text-[var(--color-text)] truncate">{g.name}</p>
-                                                <p className="text-[9px] font-bold text-[var(--color-text-muted)] mt-0.5">{g.guru_name || '—'} · {g.mudabbirCount || 0} mudabbir · {g.studentCount || 0} siswa</p>
+                                                <p className="text-xs font-bold text-[var(--color-text)] truncate">{g.name}</p>
+                                                <p className="text-xs font-bold text-[var(--color-text-muted)] mt-0.5">{g.guru_name || '—'} · {g.mudabbirCount || 0} mudabbir · {g.studentCount || 0} siswa</p>
                                             </div>
-                                            <button onClick={() => startEdit(g)} className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[9px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Edit</button>
-                                            <button onClick={() => handleDelete(g)} className="h-7 px-2.5 rounded-lg border border-red-500/20 bg-red-500/5 text-[9px] font-bold text-red-500 hover:bg-red-500/10 transition-all">Hapus</button>
+                                            <button onClick={() => startEdit(g)} className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">Edit</button>
+                                            <button onClick={() => handleDelete(g)} className="h-7 px-2.5 rounded-lg border border-red-500/20 bg-red-500/5 text-xs font-bold text-red-500 hover:bg-red-500/10 transition-all">Hapus</button>
                                         </div>
                                     ))}
                                 </div>
@@ -1094,60 +1070,60 @@ function GroupManageModal({ groups, teacherList, studentList, onClose, onRefresh
                         /* Create/Edit form */
                         <div className="space-y-4">
                             <div>
-                                <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1 block">Nama Kelompok *</label>
+                                <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1 block">Nama Kelompok *</label>
                                 <input type="text" value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="Contoh: Kelompok Afrizal"
-                                    className="w-full h-9 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[12px] font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]" />
+                                    className="w-full h-9 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]" />
                             </div>
                             <div>
-                                <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1 block">Guru Pengampu *</label>
+                                <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1 block">Guru Pengampu *</label>
                                 <select value={guruId} onChange={e => setGuruId(e.target.value)}
-                                    className="w-full h-9 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[12px] font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)] appearance-none">
+                                    className="w-full h-9 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)] appearance-none">
                                     <option value="">Pilih Guru</option>
                                     {guruList.map(g => <option key={g.id} value={g.id}>{g.name} — {g.detail || 'Guru'}</option>)}
                                 </select>
                             </div>
                             <div>
-                                <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1 block">Mudabbir (Siswa Hafidz)</label>
+                                <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1 block">Mudabbir (Siswa Hafidz)</label>
                                 <input type="text" value={searchMudabbir} onChange={e => setSearchMudabbir(e.target.value)} placeholder="Cari mudabbir..."
-                                    className="w-full h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-bold mb-2 focus:outline-none focus:border-[var(--color-primary)]" />
+                                    className="w-full h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold mb-2 focus:outline-none focus:border-[var(--color-primary)]" />
                                 <div className="max-h-32 overflow-y-auto rounded-xl border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
                                     {mudabbirIds.length > 0 && mudabbirIds.map(id => {
                                         const s = studentList.find(x => x.id === id)
                                         return s ? (
                                             <div key={id} className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/5">
-                                                <span className="text-[10px] font-bold text-[var(--color-text)] flex-1">{s.name}</span>
-                                                <button onClick={() => setMudabbirIds(prev => prev.filter(x => x !== id))} className="text-red-500 text-[9px] font-bold">Hapus</button>
+                                                <span className="text-xs font-bold text-[var(--color-text)] flex-1">{s.name}</span>
+                                                <button onClick={() => setMudabbirIds(prev => prev.filter(x => x !== id))} className="text-red-500 text-xs font-bold">Hapus</button>
                                             </div>
                                         ) : null
                                     })}
                                     {filteredMudabbir.slice(0, 10).map(s => (
                                         <button key={s.id} onClick={() => setMudabbirIds(prev => [...prev, s.id])}
                                             className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-[var(--color-surface-alt)] text-left transition-colors">
-                                            <span className="text-[10px] font-bold text-[var(--color-text)] flex-1">{s.name}</span>
-                                            <span className="text-[9px] text-[var(--color-text-muted)]">{s.detail}</span>
+                                            <span className="text-xs font-bold text-[var(--color-text)] flex-1">{s.name}</span>
+                                            <span className="text-xs text-[var(--color-text-muted)]">{s.detail}</span>
                                         </button>
                                     ))}
                                 </div>
                             </div>
                             <div>
-                                <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1 block">Siswa</label>
+                                <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1 block">Siswa</label>
                                 <input type="text" value={searchStudent} onChange={e => setSearchStudent(e.target.value)} placeholder="Cari siswa..."
-                                    className="w-full h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-bold mb-2 focus:outline-none focus:border-[var(--color-primary)]" />
+                                    className="w-full h-8 px-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold mb-2 focus:outline-none focus:border-[var(--color-primary)]" />
                                 <div className="max-h-40 overflow-y-auto rounded-xl border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
                                     {studentIds.length > 0 && studentIds.map(id => {
                                         const s = studentList.find(x => x.id === id)
                                         return s ? (
                                             <div key={id} className="flex items-center gap-2 px-3 py-1.5 bg-indigo-500/5">
-                                                <span className="text-[10px] font-bold text-[var(--color-text)] flex-1">{s.name}</span>
-                                                <button onClick={() => setStudentIds(prev => prev.filter(x => x !== id))} className="text-red-500 text-[9px] font-bold">Hapus</button>
+                                                <span className="text-xs font-bold text-[var(--color-text)] flex-1">{s.name}</span>
+                                                <button onClick={() => setStudentIds(prev => prev.filter(x => x !== id))} className="text-red-500 text-xs font-bold">Hapus</button>
                                             </div>
                                         ) : null
                                     })}
                                     {filteredStudents.slice(0, 10).map(s => (
                                         <button key={s.id} onClick={() => setStudentIds(prev => [...prev, s.id])}
                                             className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-[var(--color-surface-alt)] text-left transition-colors">
-                                            <span className="text-[10px] font-bold text-[var(--color-text)] flex-1">{s.name}</span>
-                                            <span className="text-[9px] text-[var(--color-text-muted)]">{s.detail}</span>
+                                            <span className="text-xs font-bold text-[var(--color-text)] flex-1">{s.name}</span>
+                                            <span className="text-xs text-[var(--color-text-muted)]">{s.detail}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -1159,14 +1135,14 @@ function GroupManageModal({ groups, teacherList, studentList, onClose, onRefresh
                 {/* Footer */}
                 <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--color-border)]">
                     {mode !== 'list' && (
-                        <button onClick={() => setMode('list')} className="h-8 px-3 rounded-xl border border-[var(--color-border)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
+                        <button onClick={() => setMode('list')} className="h-8 px-3 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
                             Kembali
                         </button>
                     )}
                     {mode !== 'list' && (
                         <button onClick={handleSave} disabled={saving}
-                            className="h-8 px-4 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-[var(--color-primary)]/20 disabled:opacity-60">
-                            {saving ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faSave} />}
+                            className="h-8 px-4 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wide flex items-center gap-2 shadow-lg disabled:opacity-60">
+                            {saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                             Simpan
                         </button>
                     )}
@@ -1484,7 +1460,7 @@ export default function HalaqahPage() {
                 .is('deleted_at', null).eq('status', 'active').order('name')
             if (teacherErr) console.error('Teacher fetch error:', teacherErr)
 
-            // Fetch students — match useStudentsCore pattern exactly
+            // Fetch students — match useCore pattern exactly
             const { data: students, error: studentErr } = await supabase.from('students')
                 .select('*, classes(name)')
                 .is('deleted_at', null)
@@ -1918,21 +1894,21 @@ export default function HalaqahPage() {
     // ── Render ──
     return (
         <DashboardLayout>
-            <div className="p-4 md:p-6 max-w-[1800px] mx-auto">
+            <div>
 
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                     <div>
                         <Breadcrumb items={['Dashboard', 'Akademik', 'Presensi Halaqah']} />
-                        <h1 className="text-2xl font-black font-heading tracking-tight text-[var(--color-text)]">Presensi Halaqah</h1>
-                        <p className="text-[var(--color-text-muted)] text-[11px] mt-0.5 font-medium opacity-70">
+                        <h1 className="text-2xl font-bold font-heading tracking-tight text-[var(--color-text)]">Presensi Halaqah</h1>
+                        <p className="text-[var(--color-text-muted)] text-xs mt-0.5 font-medium opacity-70">
                             <span className="sm:hidden">Input & rekap absensi guru, mentor & siswa per bulan.</span>
                             <span className="hidden sm:inline">Klik sel untuk ganti status · Tahan & geser untuk isi banyak · Klik nama/tanggal untuk isi cepat</span>
                         </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         {!isOnline && (
-                            <div className="flex items-center gap-1.5 text-[10px] font-black px-2 py-1 rounded-full border text-red-500 border-red-500/20 bg-red-500/5">
+                            <div className="flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-full border text-red-500 border-red-500/20 bg-red-500/5">
                                 <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
                                 <span className="hidden sm:inline">Offline</span>
                             </div>
@@ -1946,13 +1922,13 @@ export default function HalaqahPage() {
                         const count = tab.key === 'teacher' ? teacherList.length : tab.key === 'mentor' ? mentorList.length : (filterClassId ? studentList.filter(s => s.classId === filterClassId).length : studentList.length)
                         return (
                             <button key={tab.key} onClick={() => handleTabChange(tab.key)}
-                                className={`h-8 px-3 sm:px-4 rounded-xl text-[11px] font-black flex items-center gap-1.5 transition-all whitespace-nowrap ${activeTab === tab.key
+                                className={`h-8 px-3 sm:px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${activeTab === tab.key
                                     ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
                                     : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-                                <FontAwesomeIcon icon={tab.icon} className="text-[10px] shrink-0" />
+                                <tab.icon className="text-xs shrink-0" />
                                 <span className="hidden xs:inline">{tab.label}</span>
                                 <span className="xs:hidden">{tab.label.split(' ')[0]}</span>
-                                <span className="text-[9px] opacity-50">({count})</span>
+                                <span className="text-xs opacity-50">({count})</span>
                             </button>
                         )
                     })}
@@ -1962,12 +1938,12 @@ export default function HalaqahPage() {
                 <div className="flex items-center bg-[var(--color-surface-alt)] rounded-xl border border-[var(--color-border)] p-0.5 mb-3 w-full sm:w-fit overflow-x-auto">
                     {SESSIONS.map(sess => (
                         <button key={sess.key} onClick={() => handleSessionChange(sess.key)}
-                            className={`h-8 px-3 sm:px-4 rounded-xl text-[11px] font-black flex items-center gap-1.5 transition-all whitespace-nowrap flex-1 sm:flex-none justify-center ${activeSession === sess.key
+                            className={`h-8 px-3 sm:px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap flex-1 sm:flex-none justify-center ${activeSession === sess.key
                                 ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
                                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-                            <FontAwesomeIcon icon={sess.icon} className="text-[10px] shrink-0" />
+                            <sess.icon className="text-xs shrink-0" />
                             <span>{sess.label.split(' ')[0]}</span>
-                            <span className="text-[9px] opacity-40 font-medium hidden sm:inline">{sess.time}</span>
+                            <span className="text-xs opacity-40 font-medium hidden sm:inline">{sess.time}</span>
                         </button>
                     ))}
                 </div>
@@ -1976,30 +1952,30 @@ export default function HalaqahPage() {
                 {activeTab === 'student' && (
                     <div className="mb-5">
                         <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Kelompok Bimbingan</h3>
+                            <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Kelompok Bimbingan</h3>
                             <button onClick={() => setShowGroupModal(true)}
-                                className="h-7 px-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1.5">
-                                <FontAwesomeIcon icon={faPlus} className="text-[9px]" />
+                                className="h-7 px-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1.5">
+                                <Plus className="w-4 h-4" />
                                 Kelola Kelompok
                             </button>
                         </div>
                         {groups.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-alt)]/30 p-6 text-center">
-                                <FontAwesomeIcon icon={faUsers} className="text-2xl text-[var(--color-text-muted)] opacity-30 mb-2" />
-                                <p className="text-[11px] text-[var(--color-text-muted)] font-medium">Belum ada kelompok. Buat kelompok untuk mengelompokkan siswa per guru pengampu.</p>
+                                <Users className="w-6 h-6 text-[var(--color-text-muted)] opacity-30 mb-2" />
+                                <p className="text-xs text-[var(--color-text-muted)] font-medium">Belum ada kelompok. Buat kelompok untuk mengelompokkan siswa per guru pengampu.</p>
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
                                 {groups.map(g => (
                                     <button key={g.id} onClick={() => { setSelectedGroupId(selectedGroupId === g.id ? null : g.id); setPage(1) }}
                                         className={`text-left rounded-xl border p-3 transition-all ${selectedGroupId === g.id
-                                            ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/5 shadow-md shadow-[var(--color-primary)]/10'
+                                            ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/5 shadow-md'
                                             : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:shadow-md'}`}>
-                                        <p className="text-[12px] font-black text-[var(--color-text)] truncate">{g.name}</p>
-                                        <p className="text-[9px] font-bold text-[var(--color-text-muted)] mt-0.5 truncate">{g.guru_name || 'Guru'}</p>
+                                        <p className="text-xs font-bold text-[var(--color-text)] truncate">{g.name}</p>
+                                        <p className="text-xs font-bold text-[var(--color-text-muted)] mt-0.5 truncate">{g.guru_name || 'Guru'}</p>
                                         <div className="flex items-center gap-2 mt-2">
-                                            <span className="text-[9px] font-bold text-emerald-600 bg-emerald-500/10 px-1.5 py-0.5 rounded">{g.mudabbirCount} mudabbir</span>
-                                            <span className="text-[9px] font-bold text-indigo-600 bg-indigo-500/10 px-1.5 py-0.5 rounded">{g.studentCount} siswa</span>
+                                            <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-1.5 py-0.5 rounded">{g.mudabbirCount} mudabbir</span>
+                                            <span className="text-xs font-bold text-indigo-600 bg-indigo-500/10 px-1.5 py-0.5 rounded">{g.studentCount} siswa</span>
                                         </div>
                                     </button>
                                 ))}
@@ -2015,15 +1991,15 @@ export default function HalaqahPage() {
                         <div className="flex items-center gap-1 shrink-0">
                             <button onClick={prevBulan}
                                 className="h-8 w-8 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all active:scale-95">
-                                <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
+                                <ChevronLeft className="w-4 h-4" />
                             </button>
                             <div className="flex items-center gap-1 px-1">
-                                <FontAwesomeIcon icon={faCalendarDays} className="text-[var(--color-primary)] text-[11px]" />
-                                <span className="text-[12px] font-black text-[var(--color-text)]">{BULAN_NAMA[bulan]} {tahun}</span>
+                                <CalendarDays className="w-4 h-4 text-[var(--color-primary)]" />
+                                <span className="text-xs font-bold text-[var(--color-text)]">{BULAN_NAMA[bulan]} {tahun}</span>
                             </div>
                             <button onClick={nextBulan}
                                 className="h-8 w-8 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all active:scale-95">
-                                <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
+                                <ChevronRight className="w-4 h-4" />
                             </button>
                         </div>
 
@@ -2031,42 +2007,42 @@ export default function HalaqahPage() {
                         {activeTab === 'student' && (
                             <div className="relative shrink-0">
                                 <select value={filterClassId} onChange={e => { setFilterClassId(e.target.value); setPage(1) }}
-                                    className="h-8 pl-2.5 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)] transition-colors appearance-none cursor-pointer">
+                                    className="h-8 pl-2.5 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)] transition-colors appearance-none cursor-pointer">
                                     <option value="">Semua Kelas</option>
                                     {classList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
-                                <FontAwesomeIcon icon={faChevronDown} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[8px] text-[var(--color-text-muted)] pointer-events-none" />
+                                <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
                             </div>
                         )}
 
                         <div className="flex-1 relative min-w-0">
-                            <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-[var(--color-text-muted)]" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-[var(--color-text-muted)]" />
                             <input ref={searchInputRef} type="text" value={searchRaw} onChange={e => setSearchRaw(e.target.value)}
                                 placeholder={`Cari ${currentTab?.label?.toLowerCase() || ''}...`}
-                                className="w-full h-8 pl-8 pr-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-semibold text-[var(--color-text)] placeholder:text-[var(--color-text-muted)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 focus:border-[var(--color-primary)] transition-all" />
+                                className="w-full h-8 pl-8 pr-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-semibold text-[var(--color-text)] placeholder:text-[var(--color-text-muted)]/50 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 focus:border-[var(--color-primary)] transition-all" />
                         </div>
 
                         <button onClick={() => setShowAlertConfig(true)}
                             className="h-8 w-8 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] flex items-center justify-center shrink-0 hover:bg-[var(--color-border)] hover:text-[var(--color-text)] active:scale-95 transition-all"
                             title="Pengaturan Alert">
-                            <FontAwesomeIcon icon={faGear} className="text-[10px]" />
+                            <Settings className="w-4 h-4" />
                         </button>
                     </div>
 
                     {/* Row 2: Action buttons */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                         <button onClick={handleScrollToToday}
-                            className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1 shrink-0">
-                            <FontAwesomeIcon icon={faCrosshairs} className="text-[8px]" />
+                            className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1 shrink-0">
+                            <Crosshair className="w-4 h-4" />
                             <span className="hidden sm:inline">Hari Ini</span>
                             <span className="sm:hidden">Hari</span>
                         </button>
 
                         <button onClick={() => setHideWeekend(v => !v)}
-                            className={`h-7 px-2.5 rounded-lg border text-[10px] font-black transition-all flex items-center gap-1 shrink-0 ${hideWeekend
+                            className={`h-7 px-2.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1 shrink-0 ${hideWeekend
                                 ? 'border-[var(--color-primary)]/30 bg-[var(--color-primary)]/8 text-[var(--color-primary)]'
                                 : 'border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-                            <FontAwesomeIcon icon={hideWeekend ? faEyeSlash : faEye} className="text-[8px]" />
+                            {hideWeekend ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             <span className="hidden sm:inline">{hideWeekend ? 'Tampilkan' : 'Sembunyikan'} Weekend</span>
                             <span className="sm:hidden">WE</span>
                         </button>
@@ -2077,10 +2053,10 @@ export default function HalaqahPage() {
                             onDirty={() => setIsDirty(true)} addToast={addToast} tabKey={activeTab} activeSession={activeSession} />
 
                         <div className="flex gap-1 p-0.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] shrink-0">
-                            {[{ key: 'table', icon: faTableList }, { key: 'card', icon: faBorderAll }, { key: 'list', icon: faList }].map(v => (
+                            {[{ key: 'table', icon: TableProperties }, { key: 'card', icon: LayoutGrid }, { key: 'list', icon: List }].map(v => (
                                 <button key={v.key} onClick={() => { setMobileView(v.key); localStorage.setItem('wafa_halaqah_mobile_view', v.key) }}
                                     className={`w-7 h-7 rounded-md flex items-center justify-center transition-all ${mobileView === v.key ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-                                    <FontAwesomeIcon icon={v.icon} className="text-[10px]" />
+                                    <v.icon className="text-xs" />
                                 </button>
                             ))}
                         </div>
@@ -2089,18 +2065,18 @@ export default function HalaqahPage() {
                             <button onClick={applyUndo} disabled={!canUndo}
                                 className="h-7 w-7 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] flex items-center justify-center text-[var(--color-text-muted)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                                 title="Undo">
-                                <FontAwesomeIcon icon={faRotateLeft} className="text-[8px]" />
+                                <RotateCcw className="w-4 h-4" />
                             </button>
                             <button onClick={applyRedo} disabled={!canRedo}
                                 className="h-7 w-7 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] flex items-center justify-center text-[var(--color-text-muted)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                                 title="Redo">
-                                <FontAwesomeIcon icon={faRotateRight} className="text-[8px]" />
+                                <RotateCw className="w-4 h-4" />
                             </button>
                         </div>
 
                         <button onClick={() => setShowImport(true)}
-                            className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1 shrink-0">
-                            <FontAwesomeIcon icon={faFileImport} className="text-[8px]" />
+                            className="h-7 px-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] active:scale-95 transition-all flex items-center gap-1 shrink-0">
+                            <FileInput className="w-4 h-4" />
                             <span className="hidden sm:inline">Import</span>
                         </button>
                     </div>
@@ -2109,20 +2085,20 @@ export default function HalaqahPage() {
                 {/* Summary cards */}
                 <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 mb-6">
                     {[
-                        { key: 'total', label: 'Total', value: summary.total, icon: faClipboardCheck, color: 'from-slate-500 to-slate-600' },
-                        { key: 'H', label: 'Hadir', value: summary.H, icon: faCheck, color: 'from-emerald-500 to-emerald-600' },
-                        { key: 'S', label: 'Sakit', value: summary.S, icon: faHeartPulse, color: 'from-amber-500 to-amber-600' },
-                        { key: 'I', label: 'Izin', value: summary.I, icon: faDoorOpen, color: 'from-blue-500 to-blue-600' },
-                        { key: 'A', label: 'Alpa', value: summary.A, icon: faCircleXmark, color: 'from-red-500 to-red-600' },
-                        { key: 'P', label: 'Pulang', value: summary.P, icon: faDoorOpen, color: 'from-purple-500 to-purple-600' },
-                        { key: 'pct', label: 'Completion', value: `${completionPct}%`, icon: faChartSimple, color: 'from-indigo-500 to-indigo-600' },
+                        { key: 'total', label: 'Total', value: summary.total, icon: ClipboardCheck, color: 'bg-slate-500' },
+                        { key: 'H', label: 'Hadir', value: summary.H, icon: Check, color: 'bg-emerald-500' },
+                        { key: 'S', label: 'Sakit', value: summary.S, icon: HeartPulse, color: 'bg-amber-500' },
+                        { key: 'I', label: 'Izin', value: summary.I, icon: DoorOpen, color: 'bg-blue-500' },
+                        { key: 'A', label: 'Alpa', value: summary.A, icon: CircleX, color: 'bg-red-500' },
+                        { key: 'P', label: 'Pulang', value: summary.P, icon: DoorOpen, color: 'bg-purple-500' },
+                        { key: 'pct', label: 'Completion', value: `${completionPct}%`, icon: ChartColumn, color: 'bg-indigo-500' },
                     ].map(card => (
                         <div key={card.key} className="relative overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 group hover:shadow-md transition-all">
-                            <div className={`absolute inset-0 bg-gradient-to-br ${card.color} opacity-[0.03] group-hover:opacity-[0.06] transition-opacity`} />
+                            <div className={`absolute inset-0 ${card.color} opacity-[0.03] group-hover:opacity-[0.06] transition-opacity`} />
                             <div className="relative">
-                                <FontAwesomeIcon icon={card.icon} className={`w-3.5 h-3.5 bg-gradient-to-br ${card.color} bg-clip-text`} style={{ color: 'transparent', WebkitBackgroundClip: 'text' }} />
-                                <p className="text-[11px] font-bold text-[var(--color-text-muted)] mt-1">{card.label}</p>
-                                <p className="text-lg font-black text-[var(--color-text)] leading-none mt-0.5">{card.value}</p>
+                                <card.icon className={`w-3.5 h-3.5 ${card.color} bg-clip-text`} style={{ color: 'transparent', WebkitBackgroundClip: 'text' }} />
+                                <p className="text-xs font-bold text-[var(--color-text-muted)] mt-1">{card.label}</p>
+                                <p className="text-lg font-bold text-[var(--color-text)] leading-none mt-0.5">{card.value}</p>
                             </div>
                         </div>
                     ))}
@@ -2132,12 +2108,12 @@ export default function HalaqahPage() {
                 {loading ? (
                     <div className="flex items-center justify-center py-20">
                         <div className="flex flex-col items-center gap-3">
-                            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-2xl text-[var(--color-primary)]" />
-                            <p className="text-[12px] text-[var(--color-text-muted)] font-medium">Memuat data presensi...</p>
+                            <LoaderCircle className="w-6 h-6 animate-spin text-[var(--color-primary)]" />
+                            <p className="text-xs text-[var(--color-text-muted)] font-medium">Memuat data presensi...</p>
                         </div>
                     </div>
                 ) : filteredItems.length === 0 ? (
-                    <EmptyState icon={faClipboardCheck} title="Belum Ada Data"
+                    <EmptyState icon={ClipboardCheck} title="Belum Ada Data"
                         description={`Tidak ada data ${currentTab?.label?.toLowerCase() || ''} untuk ditampilkan.`} />
                 ) : mobileView === 'card' ? (
                     <MobileCardView items={activeTab === 'student' ? paginatedItems : filteredItems} dataMap={displayData} tahun={tahun} bulan={bulan}
@@ -2166,7 +2142,7 @@ export default function HalaqahPage() {
                                         boxShadow: '2px 0 4px -2px rgba(0,0,0,0.06)',
                                         verticalAlign: 'middle',
                                     }}>
-                                        <span className="text-[9px] font-black text-[var(--color-text-muted)]">#</span>
+                                        <span className="text-xs font-bold text-[var(--color-text-muted)]">#</span>
                                     </th>
                                     <th rowSpan={2} style={{
                                         position: 'sticky', left: W_NO, zIndex: 6,
@@ -2178,7 +2154,7 @@ export default function HalaqahPage() {
                                         boxShadow: '4px 0 10px -4px rgba(0,0,0,0.12)',
                                         verticalAlign: 'middle',
                                     }}>
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Nama</span>
+                                        <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Nama</span>
                                     </th>
                                     {dayMeta.filter(dm => !(hideWeekend && dm.weekend) && !dm.invalid).map(({ d, weekend, dow }) => (
                                         <th key={d}
@@ -2200,7 +2176,7 @@ export default function HalaqahPage() {
                                             }}
                                             title={`Klik untuk isi semua — tgl ${d}`}
                                             className="group hover:bg-indigo-50/50">
-                                            <span className="text-[11px] font-black transition-transform group-active:scale-90 inline-block"
+                                            <span className="text-xs font-bold transition-transform group-active:scale-90 inline-block"
                                                 style={{ color: d === todayDate ? '#6366f1' : weekend ? '#ef4444' : 'var(--color-text-muted)' }}>
                                                 {d}
                                             </span>
@@ -2219,7 +2195,7 @@ export default function HalaqahPage() {
                                                 background: 'var(--color-surface-alt)', verticalAlign: 'middle',
                                                 boxShadow: i === 0 ? '-4px 0 8px -4px rgba(0,0,0,0.08)' : 'none'
                                             }}>
-                                                <span className={`text-[9px] font-black ${STATUS_META[s].color}`}>{s}</span>
+                                                <span className={`text-xs font-bold ${STATUS_META[s].color}`}>{s}</span>
                                             </th>
                                         )
                                     })}
@@ -2232,7 +2208,7 @@ export default function HalaqahPage() {
                                         background: 'var(--color-surface-alt)', verticalAlign: 'middle',
                                         boxShadow: '-2px 0 4px -2px rgba(0,0,0,0.06)'
                                     }}>
-                                        <span className="text-[9px] font-black text-[var(--color-text-muted)]">%</span>
+                                        <span className="text-xs font-bold text-[var(--color-text-muted)]">%</span>
                                     </th>
                                 </tr>
 
@@ -2245,7 +2221,7 @@ export default function HalaqahPage() {
                                             borderLeft: d === todayDate ? '1px solid #6366f130' : '1px solid var(--color-border)',
                                             backgroundColor: d === todayDate ? '#6366f108' : weekend ? '#fee2e240' : 'var(--color-surface-alt)',
                                         }}>
-                                            <span className="text-[8px] font-bold uppercase tracking-tighter"
+                                            <span className="text-xs font-bold uppercase tracking-tighter"
                                                 style={{ color: weekend ? '#f87171' : 'var(--color-text-muted)', opacity: d === todayDate ? 1 : 0.6 }}>
                                                 {DOW_SHORT[dow]}
                                             </span>
@@ -2261,11 +2237,11 @@ export default function HalaqahPage() {
                                         ? (
                                             <tr>
                                                 <td colSpan={38} className="py-12 text-center">
-                                                    <EmptyState icon={faMagnifyingGlass} title="Tidak ada hasil"
+                                                    <EmptyState icon={Search} title="Tidak ada hasil"
                                                         description={`Tidak ada yang cocok dengan "${searchRaw}"`} variant="plain" color="slate"
                                                         action={
                                                             <button onClick={() => setSearchRaw('')}
-                                                                className="h-8 px-4 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[11px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
+                                                                className="h-8 px-4 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
                                                                 Hapus pencarian
                                                             </button>
                                                         } />
@@ -2297,7 +2273,7 @@ export default function HalaqahPage() {
                                     <tr className="bg-[var(--color-surface-alt)]">
                                         <td style={{ position: 'sticky', left: 0, zIndex: 4, width: W_NO, minWidth: W_NO, backgroundColor: 'var(--color-surface-alt)', borderTop: '2px solid var(--color-border)', borderRight: '1px solid var(--color-border)', boxShadow: '2px 0 4px -2px rgba(0,0,0,0.06)' }} />
                                         <td style={{ position: 'sticky', left: W_NO, zIndex: 4, width: W_NAMA, minWidth: W_NAMA, backgroundColor: 'var(--color-surface-alt)', borderTop: '2px solid var(--color-border)', borderRight: '2px solid var(--color-border)', padding: '6px 12px', boxShadow: '4px 0 8px -4px rgba(0,0,0,0.08)' }}>
-                                            <span className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Total / Hari</span>
+                                            <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Total / Hari</span>
                                         </td>
                                         {dayMeta.filter(dm => !(hideWeekend && dm.weekend) && !dm.invalid).map(({ d, weekend }) => {
                                             const { h, x } = colSummary[d] || { h: 0, x: 0 }
@@ -2326,7 +2302,7 @@ export default function HalaqahPage() {
                                                     background: 'var(--color-surface-alt)',
                                                     boxShadow: i === 0 ? '-4px 0 8px -4px rgba(0,0,0,0.08)' : 'none'
                                                 }}>
-                                                    <span className={`text-[10px] font-black ${STATUS_META[s].color} ${total === 0 ? 'opacity-20' : ''}`}>{total}</span>
+                                                    <span className={`text-xs font-bold ${STATUS_META[s].color} ${total === 0 ? 'opacity-20' : ''}`}>{total}</span>
                                                 </td>
                                             )
                                         })}
@@ -2364,17 +2340,17 @@ export default function HalaqahPage() {
                 {/* Footer bar */}
                 {currentList.length > 0 && (
                     <div className="px-5 py-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-alt)]/20">
-                        <p className="text-[11px] text-[var(--color-text-muted)] font-medium">
+                        <p className="text-xs text-[var(--color-text-muted)] font-medium">
                             {filteredItems.length !== currentList.length
                                 ? `${filteredItems.length} dari ${currentList.length} ${currentTab?.label?.toLowerCase() || ''}`
                                 : `${currentList.length} ${currentTab?.label?.toLowerCase() || ''}`
                             } &middot; {BULAN_NAMA[bulan]} {tahun} &middot; {daysInMonth} hari
                         </p>
                         <button onClick={handleSave} disabled={saving || !isDirty}
-                            className={`h-9 px-5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${isDirty
-                                ? 'bg-[var(--color-primary)] hover:opacity-90 text-white shadow-lg shadow-[var(--color-primary)]/20'
+                            className={`h-9 px-5 rounded-xl text-xs font-bold uppercase tracking-wide transition-all flex items-center gap-2 ${isDirty
+                                ? 'bg-[var(--color-primary)] hover:opacity-90 text-white shadow-lg'
                                 : 'bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[var(--color-text-muted)] cursor-not-allowed opacity-60'}`}>
-                            {saving ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faSave} />}
+                            {saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                             {isDirty ? 'Simpan Perubahan' : 'Tersimpan'}
                         </button>
                     </div>
@@ -2385,20 +2361,20 @@ export default function HalaqahPage() {
                     ? 'opacity-100 translate-y-0 pointer-events-auto'
                     : 'opacity-0 translate-y-4 pointer-events-none'}`}
                     style={{ left: dir === 'rtl' ? 'calc(50vw - (var(--sidebar-width, 0px) / 2))' : 'calc(50vw + (var(--sidebar-width, 0px) / 2))' }}>
-                    <div className="flex items-center gap-2 sm:gap-3 px-4 py-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-xl shadow-2xl">
-                        <FontAwesomeIcon icon={faExclamationTriangle} className="text-amber-400 shrink-0" />
-                        <span className="text-[11px] text-[var(--color-text-muted)] font-medium flex-1 sm:flex-none">
+                    <div className="flex items-center gap-2 sm:gap-3 px-4 py-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl">
+                        <TriangleAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="text-xs text-[var(--color-text-muted)] font-medium flex-1 sm:flex-none">
                             <span className="hidden sm:inline">Ada perubahan belum disimpan</span>
                             <span className="sm:hidden">Belum disimpan</span>
                         </span>
                         <button onClick={handleReset}
-                            className="h-8 px-3 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] text-[10px] font-black hover:text-[var(--color-text)] transition-all flex items-center gap-1.5 shrink-0">
-                            <FontAwesomeIcon icon={faRotateLeft} className="text-[9px]" />
+                            className="h-8 px-3 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] text-xs font-bold hover:text-[var(--color-text)] transition-all flex items-center gap-1.5 shrink-0">
+                            <RotateCcw className="w-4 h-4" />
                             <span className="hidden sm:inline">Reset</span>
                         </button>
                         <button onClick={handleSave} disabled={saving}
-                            className="h-8 px-4 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-[var(--color-primary)]/20 disabled:opacity-60 shrink-0">
-                            {saving ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faSave} />}
+                            className="h-8 px-4 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-bold uppercase tracking-wide flex items-center gap-2 shadow-lg disabled:opacity-60 shrink-0">
+                            {saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                             Simpan
                         </button>
                     </div>
@@ -2422,7 +2398,7 @@ export default function HalaqahPage() {
 
                 {/* Import modal */}
                 {showImport && (
-                    <ImportModal itemList={filteredItems.length > 0 ? filteredItems : currentList} tahun={tahun} bulan={bulan} daysInMonth={daysInMonth}
+                    <ImportModal isOpen itemList={filteredItems.length > 0 ? filteredItems : currentList} tahun={tahun} bulan={bulan} daysInMonth={daysInMonth}
                         onImport={handleImport} onClose={() => setShowImport(false)} />
                 )}
 

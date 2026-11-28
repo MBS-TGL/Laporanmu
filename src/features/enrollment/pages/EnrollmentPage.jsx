@@ -1,14 +1,10 @@
-import React, { useState, useRef, memo, useCallback } from 'react'
+import React, { useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-    faUserPlus, faUsers, faCheckCircle, faXmarkCircle, faClipboardList,
-    faMars, faVenus, faSliders, faRotateLeft, faXmark, faWaveSquare,
-    faSquareCheck, faCheckDouble, faBookQuran, faSearch, faSchool,
-    faHourglassHalf, faArrowRight, faTrash, faBoxArchive, faChevronDown,
-    faFileExport, faFileExcel, faFilePdf, faChartPie, faFileImport,
-    faClipboardCheck, faGraduationCap, faBell, faSpinner
-} from '@fortawesome/free-solid-svg-icons'
+    Archive, ArrowRight, AudioWaveform, Bell, BookOpenText, ChartPie, CheckCheck, CircleCheck,
+    CircleX, ClipboardCheck, ClipboardList, FileInput, FileOutput, GraduationCap, Hourglass,
+    LoaderCircle, RotateCcw, Search, SlidersHorizontal, SquareCheck, UserPlus, Users, X
+} from 'lucide-react'
 import DashboardLayout from '@core/layouts/DashboardLayout'
 import {
     Breadcrumb,
@@ -18,23 +14,26 @@ import {
     StatsCarousel,
     Pagination,
     RichSelect,
-    RichDatePicker
+    DatePicker,
+    MarsIcon,
+    VenusIcon
 } from '@shared/components'
 import { useToast, useLanguage } from '@context'
-import { useEnrollmentCore } from '@features/enrollment/hooks/useEnrollmentCore'
+import { useCore } from '@features/enrollment/hooks/useCore'
 import { EnrollmentRow, EnrollmentMobileCard, EnrollmentSkeletonRow, EnrollmentSkeletonCard } from '@features/enrollment/components/EnrollmentRow'
-import EnrollmentFormModal from '@features/enrollment/components/EnrollmentFormModal'
-import EnrollmentProfileModal from '@features/enrollment/components/EnrollmentProfileModal'
-import EnrollmentWaveModal from '@features/enrollment/components/EnrollmentWaveModal'
+import FormModal from '@features/enrollment/components/FormModal'
+import ProfileModal from '@features/enrollment/components/ProfileModal'
+import WaveModal from '@features/enrollment/components/WaveModal'
 import EnrollmentSearch from '@features/enrollment/components/EnrollmentSearch'
-import EnrollmentArchiveModal from '@features/enrollment/components/EnrollmentArchiveModal'
-import EnrollmentConvertModal from '@features/enrollment/components/EnrollmentConvertModal'
-import EnrollmentImportModal from '@features/enrollment/components/EnrollmentImportModal'
-import EnrollmentExportModal from '@features/enrollment/components/EnrollmentExportModal'
-import EnrollmentStatsModal from '@features/enrollment/components/EnrollmentStatsModal'
-import EnrollmentAssessmentModal from '@features/enrollment/components/EnrollmentAssessmentModal'
-import EnrollmentPaymentModal from '@features/enrollment/components/EnrollmentPaymentModal'
-import { useEnrollmentImportExport } from '@features/enrollment/hooks/useEnrollmentImportExport'
+import ArchiveModal from '@features/enrollment/components/ArchiveModal'
+import ConvertModal from '@features/enrollment/components/ConvertModal'
+import ImportDataModal from '@shared/components/import-export/ImportDataModal'
+import ExportDataModal from '@shared/components/import-export/ExportDataModal'
+import { buildImportConfig, EXPORT_CONFIG } from '@features/enrollment/components/importExportConfig'
+import StatsModal from '@features/enrollment/components/StatsModal'
+import AssessmentModal from '@features/enrollment/components/AssessmentModal'
+import PaymentModal from '@features/enrollment/components/PaymentModal'
+import { useImportExport } from '@features/enrollment/hooks/useImportExport'
 import { STATUS_CONFIG, PROGRAM_OPTIONS, REQUIRED_DOCUMENTS } from '@features/enrollment/utils/enrollmentConstants'
 
 function getPortalContainer(id) {
@@ -47,10 +46,9 @@ function getPortalContainer(id) {
 export default function EnrollmentPage() {
     const { addToast, addUndoToast } = useToast()
     const { dir } = useLanguage()
-    const core = useEnrollmentCore({ addToast, addUndoToast })
+    const core = useCore({ addToast, addUndoToast })
     const [jumpPage, setJumpPage] = useState('')
     const [isArchiveOpen, setIsArchiveOpen] = useState(false)
-    const [showStatusDropdown, setShowStatusDropdown] = useState(false)
     const [validationModal, setValidationModal] = useState({ isOpen: false, type: '', missingDocs: [], enrollment: null, nextStatus: '' })
     const [isPaymentOpen, setIsPaymentOpen] = useState(false)
     const [paymentEnrollment, setPaymentEnrollment] = useState(null)
@@ -63,12 +61,12 @@ export default function EnrollmentPage() {
     const [isStatsModalOpen, setIsStatsModalOpen] = useState(false)
 
     const {
-        enrollments, waves, loading, totalRows, globalStats, pipelineDistribution,
+        enrollments, waves, loading, totalRows, globalStats,
         searchQuery, setSearchQuery, filterWave, setFilterWave,
         filterStatus, setFilterStatus, filterGender, setFilterGender,
         filterProgram, setFilterProgram,
         filterDateFrom, setFilterDateFrom, filterDateTo, setFilterDateTo,
-        sortBy, setSortBy,
+        sortBy,
         activeFilterCount, resetAllFilters,
         page, setPage, pageSize, setPageSize,
         isFormOpen, isProfileOpen, isWaveModalOpen, setIsWaveModalOpen,
@@ -109,14 +107,14 @@ export default function EnrollmentPage() {
             }
         }
 
-        // Validasi 2: dihapus karena sudah di-handle oleh AssessmentModal di useEnrollmentCore
+        // Validasi 2: dihapus karena sudah di-handle oleh AssessmentModal di useCore
 
         // Lolos validasi, eksekusi pembaruan
         updateStatus(enrollment, nextStatus);
     }, [updateStatus]);
 
     const importFileInputRef = useRef(null)
-    const ie = useEnrollmentImportExport({
+    const ie = useImportExport({
         enrollments,
         waves,
         fetchData,
@@ -134,15 +132,18 @@ export default function EnrollmentPage() {
         sortBy
     })
 
+    // Konfigurasi modal import (butuh daftar gelombang & aksi bulk-fix dari hook)
+    const importConfig = buildImportConfig({ waves, handleBulkFix: ie.handleBulkFix })
+
     return (
         <DashboardLayout title="PSB / Enrollment" subtitle="Penerimaan Santri Baru">
-            <div className="p-4 md:p-6 space-y-4 max-w-[1800px] mx-auto min-h-screen relative">
+            <div className="space-y-4 min-h-[calc(100dvh-6rem)] relative">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                     <div>
                         <Breadcrumb badge="Master Data" items={['PSB / Enrollment']} className="mb-1" />
-                        <h1 className="text-2xl font-black font-heading tracking-tight text-[var(--color-text)]">Penerimaan Santri Baru</h1>
-                        <p className="text-[var(--color-text-muted)] text-[11px] mt-1 font-medium">Kelola pendaftaran dan seleksi calon santri baru</p>
+                        <h1 className="text-2xl font-bold font-heading tracking-tight text-[var(--color-text)]">Penerimaan Santri Baru</h1>
+                        <p className="text-[var(--color-text-muted)] text-xs mt-1 font-medium">Kelola pendaftaran dan seleksi calon santri baru</p>
                     </div>
                     <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                         {/* Header Menu Button */}
@@ -152,75 +153,75 @@ export default function EnrollmentPage() {
                             className={`h-9 w-9 rounded-lg border flex items-center justify-center text-sm transition-all active:scale-95 ${isHeaderMenuOpen ? 'bg-[var(--color-primary)]/10 border-[var(--color-primary)]/30 text-[var(--color-primary)]' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)]'}`}
                             title="Aksi lainnya"
                         >
-                            <FontAwesomeIcon icon={faSliders} />
+                            <SlidersHorizontal className="w-4 h-4" />
                         </button>
 
                         {/* Portaled Header Menu Dropdown */}
                         {isHeaderMenuOpen && headerMenuRect && createPortal(
                             <>
                                 <div
-                                    className="fixed inset-0 z-[9990] bg-black/5 backdrop-blur-[1px] transition-opacity duration-200 opacity-100"
+                                    className="fixed inset-0 z-[9990] bg-black/5 transition-opacity duration-200 opacity-100"
                                     onClick={() => setIsHeaderMenuOpen(false)}
                                 />
                                 <div
-                                    className="fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl p-2 transition-all duration-200 ease-out origin-top-right opacity-100 scale-100 translate-y-0 animate-in fade-in zoom-in-95"
+                                    className="fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl p-2 transition-all duration-200 ease-out origin-top-right opacity-100 scale-100 translate-y-0 animate-in fade-in zoom-in-95"
                                     style={{
                                         top: headerMenuRect.bottom + 8,
                                         left: Math.max(10, headerMenuRect.right - 224)
                                     }}
                                 >
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">Data</p>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] px-3 py-2">Data</p>
                                     <button onClick={() => { setIsHeaderMenuOpen(false); ie.handleImportClick() }}
                                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
                                         <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={faFileImport} className="text-xs" />
+                                            <FileInput className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Import Excel / CSV</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Unggah massal data calon santri</p>
+                                            <p className="text-xs font-bold leading-tight">Import Excel / CSV</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Unggah massal data calon santri</p>
                                         </div>
                                     </button>
                                     <button onClick={() => { setIsHeaderMenuOpen(false); ie.setIsExportModalOpen(true) }}
                                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
                                         <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={faFileExport} className="text-xs" />
+                                            <FileOutput className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Export Data</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Cadangkan data ke Excel, CSV, PDF</p>
+                                            <p className="text-xs font-bold leading-tight">Export Data</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Cadangkan data ke Excel, CSV, PDF</p>
                                         </div>
                                     </button>
                                     <button onClick={() => { setIsHeaderMenuOpen(false); setIsStatsModalOpen(true) }}
                                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
                                         <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={faChartPie} className="text-xs" />
+                                            <ChartPie className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Statistik PSB</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Visualisasi chart data pendaftaran</p>
+                                            <p className="text-xs font-bold leading-tight">Statistik PSB</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Visualisasi chart data pendaftaran</p>
                                         </div>
                                     </button>
 
                                     <div className="h-px bg-[var(--color-border)] my-1 mx-2" />
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">Manajemen</p>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] px-3 py-2">Manajemen</p>
                                     <button onClick={() => { setIsHeaderMenuOpen(false); setIsWaveModalOpen(true) }}
                                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
                                         <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={faWaveSquare} className="text-xs" />
+                                            <AudioWaveform className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Gelombang</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Atur periode & kuota pendaftaran</p>
+                                            <p className="text-xs font-bold leading-tight">Gelombang</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Atur periode & kuota pendaftaran</p>
                                         </div>
                                     </button>
                                     <button onClick={() => { setIsHeaderMenuOpen(false); setIsArchiveOpen(true); fetchArchivedEnrollments() }}
                                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
                                         <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={faBoxArchive} className="text-xs" />
+                                            <Archive className="w-4 h-4" />
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Arsip Pendaftar</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Lihat & pulihkan data yang diarsipkan</p>
+                                            <p className="text-xs font-bold leading-tight">Arsip Pendaftar</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Lihat & pulihkan data yang diarsipkan</p>
                                         </div>
                                     </button>
                                     <button onClick={async () => { 
@@ -233,11 +234,11 @@ export default function EnrollmentPage() {
                                         disabled={sendingReminders}
                                     >
                                         <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                            <FontAwesomeIcon icon={sendingReminders ? faSpinner : faBell} className={`text-xs ${sendingReminders ? 'fa-spin' : ''}`} />
+                                            {sendingReminders ? <LoaderCircle className={`w-4 h-4 ${sendingReminders ? 'animate-spin' : ''}`} /> : <Bell className={`w-4 h-4 ${sendingReminders ? 'animate-spin' : ''}`} />}
                                         </div>
                                         <div className="text-left">
-                                            <p className="text-[11px] font-black leading-tight">Pengingat Berkas</p>
-                                            <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Kirim auto-nudge kelengkapan dokumen via WA</p>
+                                            <p className="text-xs font-bold leading-tight">Pengingat Berkas</p>
+                                            <p className="text-xs opacity-60 font-medium leading-tight mt-0.5">Kirim auto-nudge kelengkapan dokumen via WA</p>
                                         </div>
                                     </button>
                                 </div>
@@ -245,8 +246,8 @@ export default function EnrollmentPage() {
                             getPortalContainer('portal-enrollment-header-menu')
                         )}
 
-                        <button onClick={handleAdd} className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md shadow-[var(--color-primary)]/20 border border-white/10 shrink-0">
-                            <FontAwesomeIcon icon={faUserPlus} className="text-[10px]" />
+                        <button onClick={handleAdd} className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md border border-white/10 shrink-0">
+                            <UserPlus className="w-4 h-4" />
                             <span>Tambah Pendaftar</span>
                         </button>
                     </div>
@@ -254,15 +255,15 @@ export default function EnrollmentPage() {
 
                 {/* Stats */}
                 <StatsCarousel count={5} cols={5}>
-                    <StatCard icon={faUsers} label="Total Pendaftar" value={globalStats.total} color="sky" />
-                    <StatCard icon={faHourglassHalf} label="Menunggu" value={globalStats.mendaftar + globalStats.verifikasi} color="amber" />
-                    <StatCard icon={faBookQuran} label="Tahap Tes" value={globalStats.tes} color="indigo" />
-                    <StatCard icon={faCheckCircle} label="Diterima" value={globalStats.diterima} color="emerald" subValue={globalStats.quota ? `Kuota: ${globalStats.quotaLeft} sisa` : undefined} />
-                    <StatCard icon={faXmarkCircle} label="Ditolak" value={globalStats.ditolak} color="rose" />
+                    <StatCard icon={Users} label="Total Pendaftar" value={globalStats.total} color="sky" />
+                    <StatCard icon={Hourglass} label="Menunggu" value={globalStats.mendaftar + globalStats.verifikasi} color="amber" />
+                    <StatCard icon={BookOpenText} label="Tahap Tes" value={globalStats.tes} color="indigo" />
+                    <StatCard icon={CircleCheck} label="Diterima" value={globalStats.diterima} color="emerald" subValue={globalStats.quota ? `Kuota: ${globalStats.quotaLeft} sisa` : undefined} />
+                    <StatCard icon={CircleX} label="Ditolak" value={globalStats.ditolak} color="rose" />
                 </StatsCarousel>
 
                 {/* Filter Bar */}
-                <div className="glass rounded-[1.5rem] mb-4 border border-[var(--color-border)] overflow-hidden">
+                <div className="bg-surface rounded-[1.5rem] mb-4 border border-[var(--color-border)] overflow-hidden">
                     <div className="flex items-center gap-2 p-2.5 lg:p-3">
                         <div className="flex-initial w-full lg:w-[232px] xl:w-[352px] min-w-[120px]">
                             <EnrollmentSearch searchQuery={searchQuery} onSearch={handleSearchChange} inputRef={searchInputRef} isLoading={loading} />
@@ -274,21 +275,21 @@ export default function EnrollmentPage() {
                             {/* Status chips */}
                             <div className="flex items-center gap-1.5 shrink-0">
                                 {[
-                                    { id: '', label: 'Semua', icon: faUsers },
-                                    { id: 'mendaftar', label: 'Mendaftar', icon: faClipboardList },
-                                    { id: 'verifikasi', label: 'Verifikasi', icon: faHourglassHalf },
-                                    { id: 'tes', label: 'Tes', icon: faBookQuran },
-                                    { id: 'diterima', label: 'Diterima', icon: faCheckCircle },
-                                    { id: 'ditolak', label: 'Ditolak', icon: faXmarkCircle },
+                                    { id: '', label: 'Semua', icon: Users },
+                                    { id: 'mendaftar', label: 'Mendaftar', icon: ClipboardList },
+                                    { id: 'verifikasi', label: 'Verifikasi', icon: Hourglass },
+                                    { id: 'tes', label: 'Tes', icon: BookOpenText },
+                                    { id: 'diterima', label: 'Diterima', icon: CircleCheck },
+                                    { id: 'ditolak', label: 'Ditolak', icon: CircleX },
                                 ].map(s => (
                                     <button
                                         key={s.id}
                                         onClick={() => { setFilterStatus(s.id); setPage(1); }}
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${filterStatus === s.id
-                                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-sm shadow-[var(--color-primary)]/20'
+                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wide whitespace-nowrap transition-all border ${filterStatus === s.id
+                                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-sm'
                                             : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/5'}`}
                                     >
-                                        <FontAwesomeIcon icon={s.icon} className={`text-[10px] ${filterStatus === s.id ? 'opacity-100' : 'opacity-30'}`} />
+                                        <s.icon className={`text-xs ${filterStatus === s.id ? 'opacity-100' : 'opacity-30'}`} />
                                         {s.label}
                                     </button>
                                 ))}
@@ -297,17 +298,17 @@ export default function EnrollmentPage() {
                             {/* Gender */}
                             <div className="flex items-center gap-1.5 shrink-0">
                                 {[
-                                    { id: 'L', label: 'Putra', icon: faMars, cls: 'bg-blue-500 border-blue-500 hover:bg-blue-600' },
-                                    { id: 'P', label: 'Putri', icon: faVenus, cls: 'bg-pink-500 border-pink-500 hover:bg-pink-600' }
+                                    { id: 'L', label: 'Putra', icon: MarsIcon, cls: 'bg-blue-500 border-blue-500 hover:bg-blue-600' },
+                                    { id: 'P', label: 'Putri', icon: VenusIcon, cls: 'bg-pink-500 border-pink-500 hover:bg-pink-600' }
                                 ].map(g => (
                                     <button
                                         key={g.id}
                                         onClick={() => { setFilterGender(filterGender === g.id ? '' : g.id); setPage(1); }}
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${filterGender === g.id
-                                            ? `${g.cls} text-white shadow-sm shadow-black/10`
+                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wide whitespace-nowrap transition-all border ${filterGender === g.id
+                                            ? `${g.cls} text-white shadow-sm`
                                             : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/5'}`}
                                     >
-                                        <FontAwesomeIcon icon={g.icon} className={`text-[10px] ${filterGender === g.id ? 'opacity-100' : 'opacity-30'}`} />
+                                        <g.icon className={`text-xs ${filterGender === g.id ? 'opacity-100' : 'opacity-30'}`} />
                                         {g.label}
                                     </button>
                                 ))}
@@ -317,22 +318,22 @@ export default function EnrollmentPage() {
                         {/* Action buttons */}
                         <div className="flex items-center gap-2 shrink-0 ml-auto">
                             <button onClick={toggleSelectAll}
-                                className={`h-9 px-3 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 ${selectedIds.length > 0
-                                    ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/10'
+                                className={`h-9 px-3 rounded-xl border text-xs font-bold uppercase tracking-wide transition-all active:scale-95 flex items-center gap-2 ${selectedIds.length > 0
+                                    ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md'
                                     : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'}`}>
-                                <FontAwesomeIcon icon={selectedIds.length > 0 ? faCheckDouble : faSquareCheck} />
+                                {selectedIds.length > 0 ? <CheckCheck className="w-4 h-4" /> : <SquareCheck className="w-4 h-4" />}
                                 <span className="hidden xs:inline">{selectedIds.length > 0 ? 'Terpilih' : 'Pilih'}</span>
-                                {selectedIds.length > 0 && <span className="w-4 h-4 rounded-full bg-white/20 text-white text-[9px] font-black flex items-center justify-center">{selectedIds.length}</span>}
+                                {selectedIds.length > 0 && <span className="w-4 h-4 rounded-full bg-white/20 text-white text-xs font-bold flex items-center justify-center">{selectedIds.length}</span>}
                             </button>
 
                             <button
                                 onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}
-                                className={`h-9 px-3 sm:px-4 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2 ${showAdvancedFilter || activeFilterCount > 0 ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/30' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'} `}
+                                className={`h-9 px-3 sm:px-4 rounded-xl border text-xs font-bold uppercase tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 ${showAdvancedFilter || activeFilterCount > 0 ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'} `}
                             >
-                                <FontAwesomeIcon icon={faSliders} />
+                                <SlidersHorizontal className="w-4 h-4" />
                                 <span className="hidden xs:inline">Filter</span>
                                 {activeFilterCount > 0 && (
-                                    <span className="w-4 h-4 rounded-full bg-white/30 text-white text-[9px] font-black flex items-center justify-center">
+                                    <span className="w-4 h-4 rounded-full bg-white/30 text-white text-xs font-bold flex items-center justify-center">
                                         {activeFilterCount}
                                     </span>
                                 )}
@@ -345,44 +346,44 @@ export default function EnrollmentPage() {
                         <div className="px-3 pb-3 -mt-1">
                             <div className="flex flex-wrap gap-2">
                                 {searchQuery && (
-                                    <button onClick={() => setSearchQuery('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-[10px] font-black text-[var(--color-text)]">
-                                        <FontAwesomeIcon icon={faSearch} className="text-[10px] opacity-60" />
+                                    <button onClick={() => setSearchQuery('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-xs font-bold text-[var(--color-text)]">
+                                        <Search className="w-4 h-4 opacity-60" />
                                         <span className="max-w-[180px] truncate">"{searchQuery}"</span>
-                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500 transition-colors"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500 transition-colors"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
                                 {filterStatus && (
-                                    <button onClick={() => setFilterStatus('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-[10px] font-black text-[var(--color-primary)]">
+                                    <button onClick={() => setFilterStatus('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-xs font-bold text-[var(--color-primary)]">
                                         Status: {STATUS_CONFIG[filterStatus]?.label}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-[var(--color-primary)]/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-[var(--color-primary)]/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
                                 {filterWave && (
-                                    <button onClick={() => setFilterWave('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-[10px] font-black text-[var(--color-primary)]">
+                                    <button onClick={() => setFilterWave('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-xs font-bold text-[var(--color-primary)]">
                                         Gelombang: {waves && waves.find(w => w.id === filterWave)?.name}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-[var(--color-primary)]/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-[var(--color-primary)]/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
                                 {filterGender && (
-                                    <button onClick={() => setFilterGender('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-[10px] font-black text-[var(--color-text)]">
-                                        <FontAwesomeIcon icon={filterGender === 'L' ? faMars : faVenus} className="opacity-70" /> {filterGender === 'L' ? 'Putra' : 'Putri'}
-                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                    <button onClick={() => setFilterGender('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-xs font-bold text-[var(--color-text)]">
+                                        {filterGender === 'L' ? <MarsIcon className="w-4 h-4 opacity-70" /> : <VenusIcon className="w-4 h-4 opacity-70" />} {filterGender === 'L' ? 'Putra' : 'Putri'}
+                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
                                 {filterProgram && (
-                                    <button onClick={() => setFilterProgram('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-[10px] font-black text-indigo-600">
+                                    <button onClick={() => setFilterProgram('')} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-xs font-bold text-indigo-600">
                                         Program: {PROGRAM_OPTIONS.find(p => p.id === filterProgram)?.name}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-indigo-500/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-indigo-500/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
                                 {(filterDateFrom || filterDateTo) && (
-                                    <button onClick={() => { setFilterDateFrom(''); setFilterDateTo(''); }} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-teal-500/20 bg-teal-500/10 text-[10px] font-black text-teal-600">
+                                    <button onClick={() => { setFilterDateFrom(''); setFilterDateTo(''); }} className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-teal-500/20 bg-teal-500/10 text-xs font-bold text-teal-600">
                                         Tanggal: {filterDateFrom ? new Date(filterDateFrom).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '...'} s/d {filterDateTo ? new Date(filterDateTo).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '...'}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-teal-500/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><FontAwesomeIcon icon={faXmark} className="text-[10px]" /></span>
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-teal-500/20 flex items-center justify-center opacity-70 group-hover:opacity-100"><X className="w-4 h-4" /></span>
                                     </button>
                                 )}
-                                <button onClick={resetAllFilters} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-500/20 bg-red-500/5 text-[10px] font-black text-red-600">
-                                    <FontAwesomeIcon icon={faRotateLeft} className="text-[10px]" /> Reset semua
+                                <button onClick={resetAllFilters} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-500/20 bg-red-500/5 text-xs font-bold text-red-600">
+                                    <RotateCcw className="w-4 h-4" /> Reset semua
                                 </button>
                             </div>
                         </div>
@@ -390,20 +391,20 @@ export default function EnrollmentPage() {
 
                     {/* Expandable filter panel */}
                     {showAdvancedFilter && (
-                        <div className="border-t border-[var(--color-border)] p-3.5 bg-[var(--color-surface-alt)]/60 backdrop-blur-md animate-in fade-in slide-in-from-top-2">
+                        <div className="border-t border-[var(--color-border)] p-3.5 bg-[var(--color-surface-alt)] animate-in fade-in slide-in-from-top-2">
                             <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2.5">
                                     <div className="w-1 h-3.5 bg-indigo-500 rounded-full" />
-                                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 flex items-center gap-2">
-                                        <FontAwesomeIcon icon={faSliders} className="text-[9px] opacity-60" />
+                                    <span className="text-xs font-bold uppercase tracking-wide text-indigo-600 flex items-center gap-2">
+                                        <SlidersHorizontal className="w-4 h-4 opacity-60" />
                                         Filter Lanjutan
                                     </span>
                                 </div>
                                 <button
                                     onClick={resetAllFilters}
-                                    className="text-[9px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 border border-transparent hover:border-red-100"
+                                    className="text-xs font-bold uppercase tracking-wide text-red-500 hover:bg-red-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 border border-transparent hover:border-red-100"
                                 >
-                                    <FontAwesomeIcon icon={faRotateLeft} className="text-[9px]" />
+                                    <RotateCcw className="w-4 h-4" />
                                     Reset Semua Filter
                                 </button>
                             </div>
@@ -411,7 +412,7 @@ export default function EnrollmentPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-3">
                                 {/* Status */}
                                 <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Status</label>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Status</label>
                                     <RichSelect
                                         value={filterStatus}
                                         onChange={(val) => { setFilterStatus(val); setPage(1); }}
@@ -430,7 +431,7 @@ export default function EnrollmentPage() {
 
                                 {/* Gelombang */}
                                 <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Gelombang</label>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Gelombang</label>
                                     <RichSelect
                                         value={filterWave}
                                         onChange={(val) => { setFilterWave(val); setPage(1); }}
@@ -445,7 +446,7 @@ export default function EnrollmentPage() {
 
                                 {/* Program */}
                                 <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Program</label>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Program</label>
                                     <RichSelect
                                         value={filterProgram}
                                         onChange={(val) => { setFilterProgram(val); setPage(1); }}
@@ -460,7 +461,7 @@ export default function EnrollmentPage() {
 
                                 {/* Jenis Kelamin */}
                                 <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Jenis Kelamin</label>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Jenis Kelamin</label>
                                     <RichSelect
                                         value={filterGender}
                                         onChange={(val) => { setFilterGender(val); setPage(1); }}
@@ -476,17 +477,17 @@ export default function EnrollmentPage() {
 
                                 {/* Rentang Tanggal */}
                                 <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Rentang Tanggal</label>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Rentang Tanggal</label>
                                     <div className="flex items-center gap-1.5 w-full">
-                                        <RichDatePicker
+                                        <DatePicker
                                             value={filterDateFrom}
                                             onChange={(val) => { setFilterDateFrom(val); setPage(1); }}
                                             placeholder="Dari"
                                             small
                                             className="w-full"
                                         />
-                                        <span className="text-[10px] text-[var(--color-text-muted)] opacity-60 shrink-0">s/d</span>
-                                        <RichDatePicker
+                                        <span className="text-xs text-[var(--color-text-muted)] opacity-60 shrink-0">s/d</span>
+                                        <DatePicker
                                             value={filterDateTo}
                                             onChange={(val) => { setFilterDateTo(val); setPage(1); }}
                                             placeholder="Sampai"
@@ -501,12 +502,12 @@ export default function EnrollmentPage() {
                 </div>
 
                 {/* Data Table Card */}
-                <div className="glass rounded-[1.5rem] border border-[var(--color-border)] overflow-hidden">
+                <div className="bg-surface rounded-[1.5rem] border border-[var(--color-border)] overflow-hidden">
                     {/* Desktop Table */}
                     <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left">
                             <thead className="bg-[var(--color-surface-alt)]">
-                                <tr className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] border-b border-[var(--color-border)]">
+                                <tr className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] border-b border-[var(--color-border)]">
                                     <th className="w-10 pl-4 pr-1 py-3 text-center">
                                         <input
                                             type="checkbox"
@@ -533,24 +534,24 @@ export default function EnrollmentPage() {
                                         {activeFilterCount > 0 || searchQuery ? (
                                             <EmptyState
                                                 variant="plain"
-                                                icon={faSearch}
+                                                icon={Search}
                                                 title="Pencarian Tidak Ditemukan"
                                                 description="Maaf, kami tidak menemukan data pendaftar dengan kriteria tersebut. Coba ubah kata kunci atau reset filter."
                                                 action={
-                                                    <button onClick={resetAllFilters} className="px-5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest text-[var(--color-text)] transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5 mx-auto">
-                                                        <FontAwesomeIcon icon={faRotateLeft} className="text-[10px]" /> Reset Semua Filter
+                                                    <button onClick={resetAllFilters} className="px-5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide text-[var(--color-text)] transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5 mx-auto">
+                                                        <RotateCcw className="w-4 h-4" /> Reset Semua Filter
                                                     </button>
                                                 }
                                             />
                                         ) : (
                                             <EmptyState
                                                 variant="plain"
-                                                icon={faUserPlus}
+                                                icon={UserPlus}
                                                 title="Belum Ada Pendaftar"
                                                 description="Tambah pendaftar baru untuk memulai pendataan calon santri."
                                                 action={
-                                                    <button onClick={handleAdd} className="px-5 py-2.5 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-[var(--color-primary)]/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 mx-auto">
-                                                        <FontAwesomeIcon icon={faUserPlus} className="text-[10px]" /> Tambah Pendaftar
+                                                    <button onClick={handleAdd} className="px-5 py-2.5 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-xs font-bold uppercase tracking-wide shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5 mx-auto">
+                                                        <UserPlus className="w-4 h-4" /> Tambah Pendaftar
                                                     </button>
                                                 }
                                             />
@@ -572,11 +573,11 @@ export default function EnrollmentPage() {
                         ) : enrollments.length === 0 ? (
                             activeFilterCount > 0 || searchQuery ? (
                                 <EmptyState
-                                    icon={faSearch}
+                                    icon={Search}
                                     title="Pencarian Tidak Ditemukan"
                                     description="Ubah kata kunci atau reset filter"
                                     action={
-                                        <button onClick={resetAllFilters} className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[9px] font-black uppercase tracking-widest text-[var(--color-text)] transition-all">
+                                        <button onClick={resetAllFilters} className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold uppercase tracking-wide text-[var(--color-text)] transition-all">
                                             Reset Filter
                                         </button>
                                     }
@@ -584,11 +585,11 @@ export default function EnrollmentPage() {
                                 />
                             ) : (
                                 <EmptyState
-                                    icon={faUserPlus}
+                                    icon={UserPlus}
                                     title="Belum Ada Pendaftar"
                                     description="Tambah pendaftar baru"
                                     action={
-                                        <button onClick={handleAdd} className="px-4 py-2 rounded-xl bg-[var(--color-primary)] text-white text-[9px] font-black uppercase tracking-widest">
+                                        <button onClick={handleAdd} className="px-4 py-2 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wide">
                                             Tambah Pendaftar
                                         </button>
                                     }
@@ -612,10 +613,10 @@ export default function EnrollmentPage() {
             </div>
 
             {/* Modals */}
-            <EnrollmentFormModal isOpen={isFormOpen} onClose={closeForm} onSubmit={handleSubmit}
+            <FormModal isOpen={isFormOpen} onClose={closeForm} onSubmit={handleSubmit}
                 enrollment={selectedEnrollment} submitting={submitting} waves={waves}
                 onPhotoUpload={handlePhotoUpload} uploadingPhoto={uploadingPhoto} />
-            <EnrollmentProfileModal isOpen={isProfileOpen} onClose={closeProfile}
+            <ProfileModal isOpen={isProfileOpen} onClose={closeProfile}
                 enrollment={selectedEnrollment} onEdit={(e) => { closeProfile(); handleEdit(e) }}
                 onDelete={(e) => { closeProfile(); confirmDelete(e) }} onStatusChange={(e, s) => { closeProfile(); handleStatusChangeWithValidation(e, s) }}
                 onConvertToStudent={(e) => {
@@ -631,7 +632,7 @@ export default function EnrollmentPage() {
                     setIsPaymentOpen(true);
                 }}
             />
-            <EnrollmentConvertModal
+            <ConvertModal
                 isOpen={isConvertOpen}
                 onClose={() => { setIsConvertOpen(false); setConvertingEnrollment(null); }}
                 enrollment={convertingEnrollment}
@@ -639,9 +640,9 @@ export default function EnrollmentPage() {
                 onConvert={handleConvertToStudent}
                 converting={converting}
             />
-            <EnrollmentWaveModal isOpen={isWaveModalOpen} onClose={() => setIsWaveModalOpen(false)}
+            <WaveModal isOpen={isWaveModalOpen} onClose={() => setIsWaveModalOpen(false)}
                 waves={waves} addToast={addToast} onRefresh={fetchData} />
-            <EnrollmentArchiveModal isOpen={isArchiveOpen} onClose={() => setIsArchiveOpen(false)}
+            <ArchiveModal isOpen={isArchiveOpen} onClose={() => setIsArchiveOpen(false)}
                 archivedEnrollments={archivedEnrollments} loadingArchived={loadingArchived}
                 fetchArchivedEnrollments={fetchArchivedEnrollments} handleRestoreEnrollment={handleRestoreEnrollment}
                 handlePermanentDeleteEnrollment={handlePermanentDeleteEnrollment} addToast={addToast} />
@@ -652,7 +653,7 @@ export default function EnrollmentPage() {
                 onClose={() => setValidationModal(prev => ({ ...prev, isOpen: false }))}
                 title={validationModal.type === 'docs' ? "Dokumen Belum Lengkap" : "Peringatan Nilai Tes"}
                 description={validationModal.type === 'docs' ? 'Ada dokumen fisik pendaftaran yang kurang' : 'Nilai Tes belum diisi untuk santri ini'}
-                icon={validationModal.type === 'docs' ? faClipboardCheck : faGraduationCap}
+                icon={validationModal.type === 'docs' ? ClipboardCheck : GraduationCap}
                 iconBg="bg-amber-500/10"
                 iconColor="text-amber-500"
                 size="sm"
@@ -662,7 +663,7 @@ export default function EnrollmentPage() {
                         <button
                             type="button"
                             onClick={() => setValidationModal(prev => ({ ...prev, isOpen: false }))}
-                            className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                            className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-all shrink-0"
                         >
                             Batal
                         </button>
@@ -673,20 +674,20 @@ export default function EnrollmentPage() {
                                 updateStatus(validationModal.enrollment, validationModal.nextStatus);
                                 setValidationModal(prev => ({ ...prev, isOpen: false }));
                             }}
-                            className="h-10 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                            className="h-10 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold uppercase tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 shrink-0"
                         >
-                            <FontAwesomeIcon icon={faArrowRight} className="text-[11px] opacity-70" />
+                            <ArrowRight className="w-4 h-4 opacity-70" />
                             Tetap Lanjutkan
                         </button>
                     </div>
                 }
             >
                 <div className="px-1 space-y-3">
-                    <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
+                    <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
                         {validationModal.type === 'docs'
                             ? `Siswa atas nama `
                             : `Siswa atas nama `}
-                        <span className="text-amber-600 font-black px-1.5 py-0.5 bg-amber-500/10 rounded-md border border-amber-500/20">{validationModal.enrollment?.name}</span>
+                        <span className="text-amber-600 font-bold px-1.5 py-0.5 bg-amber-500/10 rounded-md border border-amber-500/20">{validationModal.enrollment?.name}</span>
                         {validationModal.type === 'docs'
                             ? ` belum melengkapi dokumen berikut:`
                             : ` belum memiliki riwayat Nilai Tes/Seleksi. Apakah Anda yakin ingin meluluskannya secara langsung?`}
@@ -694,8 +695,8 @@ export default function EnrollmentPage() {
                     {validationModal.type === 'docs' && validationModal.missingDocs.length > 0 && (
                         <div className="flex flex-col gap-1.5 py-1">
                             {validationModal.missingDocs.map((doc, idx) => (
-                                <div key={idx} className="flex items-center gap-2 text-[10px] font-bold text-[var(--color-text)] bg-[var(--color-surface-alt)] px-3 py-2 rounded-lg border border-[var(--color-border)]">
-                                    <FontAwesomeIcon icon={faXmarkCircle} className="text-rose-500 shrink-0" />
+                                <div key={idx} className="flex items-center gap-2 text-xs font-bold text-[var(--color-text)] bg-[var(--color-surface-alt)] px-3 py-2 rounded-lg border border-[var(--color-border)]">
+                                    <CircleX className="w-4 h-4 text-rose-500 shrink-0" />
                                     {doc.name}
                                 </div>
                             ))}
@@ -707,13 +708,13 @@ export default function EnrollmentPage() {
             {/* Archive confirmation */}
             <Modal isOpen={activeModal === 'delete'} onClose={closeModal} title="Arsipkan Pendaftar" maxWidth="max-w-sm">
                 <div className="px-6 py-4 text-center">
-                    <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-500/10 flex items-center justify-center"><FontAwesomeIcon icon={faBoxArchive} className="text-amber-500 text-xl" /></div>
+                    <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-500/10 flex items-center justify-center"><Archive className="w-5 h-5 text-amber-500" /></div>
                     <p className="text-sm font-bold text-[var(--color-text)] mb-1">Arsipkan "{enrollmentToDelete?.name}"?</p>
-                    <p className="text-[11px] text-[var(--color-text-muted)]">Data pendaftaran akan dipindahkan ke folder Arsip.</p>
+                    <p className="text-xs text-[var(--color-text-muted)]">Data pendaftaran akan dipindahkan ke folder Arsip.</p>
                 </div>
                 <div className="px-6 py-4 border-t border-[var(--color-border)] flex justify-end gap-2">
-                    <button onClick={closeModal} className="px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-[11px] font-bold text-[var(--color-text-muted)]">Batal</button>
-                    <button onClick={executeDelete} className="px-4 py-2.5 rounded-xl bg-amber-500 text-white text-[11px] font-black">Arsipkan</button>
+                    <button onClick={closeModal} className="px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)]">Batal</button>
+                    <button onClick={executeDelete} className="px-4 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold">Arsipkan</button>
                 </div>
             </Modal>
 
@@ -724,7 +725,7 @@ export default function EnrollmentPage() {
                     onClose={closeModal}
                     title="Terima Pendaftar Massal"
                     description={`${selectedIds.length} calon santri akan diterima`}
-                    icon={faCheckCircle}
+                    icon={CircleCheck}
                     iconBg="bg-emerald-500/10"
                     iconColor="text-emerald-600"
                     size="sm"
@@ -734,7 +735,7 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={closeModal}
-                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-all shrink-0"
                             >
                                 Batal
                             </button>
@@ -742,23 +743,23 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={handleBulkApprove}
-                                className="h-10 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                                className="h-10 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold uppercase tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 shrink-0"
                             >
-                                <FontAwesomeIcon icon={faCheckCircle} className="text-[11px] opacity-70" />
+                                <CircleCheck className="w-4 h-4 opacity-70" />
                                 Terima Semua
                             </button>
                         </div>
                     }
                 >
                     <div className="px-1 space-y-3">
-                        <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
-                            Anda akan menyetujui pendaftaran untuk calon santri berikut. Status mereka akan diubah menjadi <span className="text-emerald-600 font-black px-1.5 py-0.5 bg-emerald-500/10 rounded-md border border-emerald-500/20">Diterima</span>.
+                        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
+                            Anda akan menyetujui pendaftaran untuk calon santri berikut. Status mereka akan diubah menjadi <span className="text-emerald-600 font-bold px-1.5 py-0.5 bg-emerald-500/10 rounded-md border border-emerald-500/20">Diterima</span>.
                         </p>
                         <div className="max-h-28 overflow-y-auto pr-1 flex flex-wrap gap-1.5 py-1 scrollbar-thin">
                             {enrollments
                                 .filter(e => selectedIds.includes(e.id))
                                 .map(e => (
-                                    <span key={e.id} className="text-[10px] font-black px-2 py-0.5 bg-emerald-500/10 text-emerald-600 border border-emerald-500/15 rounded-md">
+                                    <span key={e.id} className="text-xs font-bold px-2 py-0.5 bg-emerald-500/10 text-emerald-600 border border-emerald-500/15 rounded-md">
                                         {e.name}
                                     </span>
                                 ))}
@@ -774,7 +775,7 @@ export default function EnrollmentPage() {
                     onClose={closeModal}
                     title="Tolak Pendaftar Massal"
                     description={`${selectedIds.length} calon santri akan ditolak`}
-                    icon={faXmarkCircle}
+                    icon={CircleX}
                     iconBg="bg-rose-500/10"
                     iconColor="text-rose-500"
                     size="sm"
@@ -784,7 +785,7 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={closeModal}
-                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-all shrink-0"
                             >
                                 Batal
                             </button>
@@ -792,23 +793,23 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={handleBulkReject}
-                                className="h-10 px-6 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                                className="h-10 px-6 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold uppercase tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 shrink-0"
                             >
-                                <FontAwesomeIcon icon={faXmarkCircle} className="text-[11px] opacity-70" />
+                                <CircleX className="w-4 h-4 opacity-70" />
                                 Tolak Semua
                             </button>
                         </div>
                     }
                 >
                     <div className="px-1 space-y-3">
-                        <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
-                            Anda akan menolak pendaftaran untuk calon santri berikut. Status mereka akan diubah menjadi <span className="text-rose-500 font-black px-1.5 py-0.5 bg-rose-500/10 rounded-md border border-rose-500/20">Ditolak</span>.
+                        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
+                            Anda akan menolak pendaftaran untuk calon santri berikut. Status mereka akan diubah menjadi <span className="text-rose-500 font-bold px-1.5 py-0.5 bg-rose-500/10 rounded-md border border-rose-500/20">Ditolak</span>.
                         </p>
                         <div className="max-h-28 overflow-y-auto pr-1 flex flex-wrap gap-1.5 py-1 scrollbar-thin">
                             {enrollments
                                 .filter(e => selectedIds.includes(e.id))
                                 .map(e => (
-                                    <span key={e.id} className="text-[10px] font-black px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/15 rounded-md">
+                                    <span key={e.id} className="text-xs font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/15 rounded-md">
                                         {e.name}
                                     </span>
                                 ))}
@@ -824,7 +825,7 @@ export default function EnrollmentPage() {
                     onClose={closeModal}
                     title="Arsipkan Pendaftar Massal"
                     description={`${selectedIds.length} calon santri akan diarsipkan`}
-                    icon={faBoxArchive}
+                    icon={Archive}
                     iconBg="bg-amber-500/10"
                     iconColor="text-amber-500"
                     size="sm"
@@ -834,7 +835,7 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={closeModal}
-                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-all shrink-0"
                             >
                                 Batal
                             </button>
@@ -845,23 +846,23 @@ export default function EnrollmentPage() {
                                     await handleBulkArchive();
                                     closeModal();
                                 }}
-                                className="h-10 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                                className="h-10 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold uppercase tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 shrink-0"
                             >
-                                <FontAwesomeIcon icon={faBoxArchive} className="text-[11px] opacity-70" />
+                                <Archive className="w-4 h-4 opacity-70" />
                                 Arsipkan Semua
                             </button>
                         </div>
                     }
                 >
                     <div className="px-1 space-y-3">
-                        <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
+                        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
                             Anda akan mengarsipkan calon santri berikut. Data pendaftaran akan dipindahkan ke folder Arsip dan tetap tersimpan dengan aman.
                         </p>
                         <div className="max-h-28 overflow-y-auto pr-1 flex flex-wrap gap-1.5 py-1 scrollbar-thin">
                             {enrollments
                                 .filter(e => selectedIds.includes(e.id))
                                 .map(e => (
-                                    <span key={e.id} className="text-[10px] font-black px-2 py-0.5 bg-amber-500/10 text-amber-500 border border-amber-500/15 rounded-md">
+                                    <span key={e.id} className="text-xs font-bold px-2 py-0.5 bg-amber-500/10 text-amber-500 border border-amber-500/15 rounded-md">
                                         {e.name}
                                     </span>
                                 ))}
@@ -877,7 +878,7 @@ export default function EnrollmentPage() {
                     onClose={closeModal}
                     title="Ubah Status Massal"
                     description={`Sesuaikan status untuk ${selectedIds.length} calon santri`}
-                    icon={faSliders}
+                    icon={SlidersHorizontal}
                     iconBg="bg-indigo-500/10"
                     iconColor="text-indigo-600"
                     size="md"
@@ -887,7 +888,7 @@ export default function EnrollmentPage() {
                             <button
                                 type="button"
                                 onClick={closeModal}
-                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-all shrink-0"
                             >
                                 Batal
                             </button>
@@ -895,17 +896,17 @@ export default function EnrollmentPage() {
                     }
                 >
                     <div className="space-y-4 py-1">
-                        <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
+                        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
                             Pilih status baru yang ingin Anda terapkan untuk calon santri yang terpilih:
                         </p>
 
                         <div className="space-y-1.5">
                             {[
-                                { key: 'mendaftar', label: 'Mendaftar', desc: 'Pendaftaran baru masuk, menunggu berkas', activeColor: 'bg-sky-500/10 text-sky-500', iconColor: 'text-sky-500', barColor: 'bg-sky-500', icon: faClipboardList },
-                                { key: 'verifikasi', label: 'Verifikasi', desc: 'Berkas dan data sedang divalidasi', activeColor: 'bg-amber-500/10 text-amber-600', iconColor: 'text-amber-500', barColor: 'bg-amber-500', icon: faHourglassHalf },
-                                { key: 'tes', label: 'Tahap Tes', desc: 'Ujian seleksi lisan & baca Quran', activeColor: 'bg-purple-500/10 text-purple-600', iconColor: 'text-purple-500', barColor: 'bg-purple-500', icon: faBookQuran },
-                                { key: 'diterima', label: 'Diterima', desc: 'Lolos seleksi & resmi bergabung', activeColor: 'bg-emerald-500/10 text-emerald-600', iconColor: 'text-emerald-500', barColor: 'bg-emerald-500', icon: faCheckCircle },
-                                { key: 'ditolak', label: 'Ditolak', desc: 'Tidak memenuhi kriteria penerimaan', activeColor: 'bg-rose-500/10 text-rose-600', iconColor: 'text-rose-500', barColor: 'bg-rose-500', icon: faXmarkCircle }
+                                { key: 'mendaftar', label: 'Mendaftar', desc: 'Pendaftaran baru masuk, menunggu berkas', activeColor: 'bg-sky-500/10 text-sky-500', iconColor: 'text-sky-500', barColor: 'bg-sky-500', icon: ClipboardList },
+                                { key: 'verifikasi', label: 'Verifikasi', desc: 'Berkas dan data sedang divalidasi', activeColor: 'bg-amber-500/10 text-amber-600', iconColor: 'text-amber-500', barColor: 'bg-amber-500', icon: Hourglass },
+                                { key: 'tes', label: 'Tahap Tes', desc: 'Ujian seleksi lisan & baca Quran', activeColor: 'bg-purple-500/10 text-purple-600', iconColor: 'text-purple-500', barColor: 'bg-purple-500', icon: BookOpenText },
+                                { key: 'diterima', label: 'Diterima', desc: 'Lolos seleksi & resmi bergabung', activeColor: 'bg-emerald-500/10 text-emerald-600', iconColor: 'text-emerald-500', barColor: 'bg-emerald-500', icon: CircleCheck },
+                                { key: 'ditolak', label: 'Ditolak', desc: 'Tidak memenuhi kriteria penerimaan', activeColor: 'bg-rose-500/10 text-rose-600', iconColor: 'text-rose-500', barColor: 'bg-rose-500', icon: CircleX }
                             ].map(opt => (
                                 <button
                                     key={opt.key}
@@ -922,19 +923,19 @@ export default function EnrollmentPage() {
                                         
                                         {/* Icon Container */}
                                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover/opt:scale-105 bg-[var(--color-surface-alt)] dark:bg-white/5 border border-[var(--color-border)]/40 ${opt.iconColor}`}>
-                                            <FontAwesomeIcon icon={opt.icon} className="text-xs" />
+                                            <opt.icon className="text-xs" />
                                         </div>
 
                                         {/* Text Info */}
                                         <div className="min-w-0">
-                                            <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text)] leading-none mb-1">{opt.label}</p>
-                                            <p className="text-[10px] text-[var(--color-text-muted)] font-medium leading-none truncate">{opt.desc}</p>
+                                            <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text)] leading-none mb-1">{opt.label}</p>
+                                            <p className="text-xs text-[var(--color-text-muted)] font-medium leading-none truncate">{opt.desc}</p>
                                         </div>
                                     </div>
 
                                     {/* Right Select Hint */}
                                     <div className="opacity-0 group-hover/opt:opacity-100 transition-all duration-200 transform translate-x-2 group-hover/opt:translate-x-0 pr-1 shrink-0">
-                                        <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg ${opt.activeColor}`}>
+                                        <span className={`text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-lg ${opt.activeColor}`}>
                                             Pilih →
                                         </span>
                                     </div>
@@ -944,12 +945,12 @@ export default function EnrollmentPage() {
 
                         {/* Selection list summary */}
                         <div className="pt-2 border-t border-[var(--color-border)] mt-4">
-                            <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-2">Santri yang akan diperbarui ({selectedIds.length}):</p>
+                            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-2">Santri yang akan diperbarui ({selectedIds.length}):</p>
                             <div className="max-h-24 overflow-y-auto pr-1 flex flex-wrap gap-1.5 scrollbar-thin">
                                 {enrollments
                                     .filter(e => selectedIds.includes(e.id))
                                     .map(e => (
-                                        <span key={e.id} className="text-[10px] font-black px-2 py-0.5 bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[var(--color-text-muted)] rounded-md">
+                                        <span key={e.id} className="text-xs font-bold px-2 py-0.5 bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[var(--color-text-muted)] rounded-md">
                                             {e.name}
                                         </span>
                                     ))}
@@ -973,7 +974,7 @@ export default function EnrollmentPage() {
                         }}
                     >
                         <div className="relative">
-                            <div className="relative glass-morphism bg-gray-900/90 dark:bg-gray-800/95 backdrop-blur-3xl border border-white/20 rounded-2xl px-3 py-2 flex items-center gap-4 text-white shadow-2xl">
+                            <div className="relative bg-gray-900 dark:bg-gray-800 border border-white/20 rounded-2xl px-3 py-2 flex items-center gap-4 text-white shadow-xl">
                                 {/* Shimmer container overlay to keep shine within rounded corners */}
                                 <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none z-0">
                                     {/* Animated scanline */}
@@ -982,12 +983,12 @@ export default function EnrollmentPage() {
 
                                 {/* Left: count badge + label */}
                                 <div className="flex items-center gap-2 shrink-0">
-                                    <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center font-black text-sm shrink-0">
+                                    <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center font-bold text-sm shrink-0">
                                         {selectedIds.length}
                                     </div>
                                     <div className="hidden sm:block">
-                                        <p className="text-[9px] font-black uppercase tracking-widest opacity-50 leading-none">Terpilih</p>
-                                        <p className="text-[10px] font-bold leading-none mt-0.5">Aksi Massal</p>
+                                        <p className="text-xs font-bold uppercase tracking-wide opacity-50 leading-none">Terpilih</p>
+                                        <p className="text-xs font-bold leading-none mt-0.5">Aksi Massal</p>
                                     </div>
                                 </div>
 
@@ -998,37 +999,37 @@ export default function EnrollmentPage() {
                                 <div className="flex items-center gap-1.5 py-0.5 overflow-x-auto no-scrollbar">
                                     <button
                                         onClick={() => setActiveModal('bulkApprove')}
-                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide"
                                         title="Terima Massal"
                                     >
-                                        <FontAwesomeIcon icon={faCheckCircle} className="text-xs animate-pulse" />
+                                        <CircleCheck className="w-4 h-4 animate-pulse" />
                                         <span className="hidden sm:inline">Terima</span>
                                     </button>
 
                                     <button
                                         onClick={() => setActiveModal('bulkReject')}
-                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide"
                                         title="Tolak Massal"
                                     >
-                                        <FontAwesomeIcon icon={faXmarkCircle} className="text-xs" />
+                                        <CircleX className="w-4 h-4" />
                                         <span className="hidden sm:inline">Tolak</span>
                                     </button>
 
                                     <button
                                         onClick={() => setActiveModal('bulkArchive')}
-                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide"
                                         title="Arsip Massal"
                                     >
-                                        <FontAwesomeIcon icon={faBoxArchive} className="text-xs" />
+                                        <Archive className="w-4 h-4" />
                                         <span className="hidden sm:inline">Arsip</span>
                                     </button>
 
                                     <button
                                         onClick={() => setActiveModal('bulkStatusChange')}
-                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                        className="h-8 px-2.5 sm:px-3 shrink-0 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500 hover:text-white transition-all duration-200 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide"
                                         title="Ubah Status Massal"
                                     >
-                                        <FontAwesomeIcon icon={faSliders} className="text-xs" />
+                                        <SlidersHorizontal className="w-4 h-4" />
                                         <span className="hidden sm:inline">Status</span>
                                     </button>
                                 </div>
@@ -1042,7 +1043,7 @@ export default function EnrollmentPage() {
                                     className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-all flex items-center justify-center text-xs shrink-0"
                                     title="Batal Pilih Semua"
                                 >
-                                    <FontAwesomeIcon icon={faXmark} />
+                                    <X className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
@@ -1050,15 +1051,7 @@ export default function EnrollmentPage() {
                 )
             }
             {/* Import & Export Modals */}
-            <input
-                ref={importFileInputRef}
-                type="file"
-                accept=".csv, .xlsx"
-                className="hidden"
-                onChange={ie.handleFileChange}
-            />
-
-            <EnrollmentImportModal
+            <ImportDataModal
                 isOpen={ie.isImportModalOpen}
                 onClose={() => ie.setIsImportModalOpen(false)}
                 importing={ie.importing}
@@ -1066,14 +1059,12 @@ export default function EnrollmentPage() {
                 setImportStep={ie.setImportStep}
                 importPreview={ie.importPreview}
                 importFileName={ie.importFileName}
-                importFileInputRef={importFileInputRef}
+                fileInputRef={importFileInputRef}
                 importDragOver={ie.importDragOver}
                 setImportDragOver={ie.setImportDragOver}
                 processImportFile={ie.processImportFile}
-                waves={waves}
                 handleDownloadTemplate={ie.handleDownloadTemplate}
                 importFileHeaders={ie.importFileHeaders}
-                SYSTEM_COLS={ie.SYSTEM_COLS}
                 importColumnMapping={ie.importColumnMapping}
                 setImportColumnMapping={ie.setImportColumnMapping}
                 importRawData={ie.importRawData}
@@ -1085,7 +1076,6 @@ export default function EnrollmentPage() {
                 setImportValidationOpen={ie.setImportValidationOpen}
                 importProgress={ie.importProgress}
                 handleCommitImport={ie.handleCommitImport}
-                handleImportClick={ie.handleImportClick}
                 hasImportBlockingErrors={ie.hasImportBlockingErrors}
                 importReadyRows={ie.importReadyRows}
                 handleImportCellEdit={ie.handleImportCellEdit}
@@ -1094,14 +1084,13 @@ export default function EnrollmentPage() {
                 handleRemoveImportRow={ie.handleRemoveImportRow}
                 importSkipDupes={ie.importSkipDupes}
                 setImportSkipDupes={ie.setImportSkipDupes}
-                handleBulkFix={ie.handleBulkFix}
-                importDuplicates={ie.importDuplicates}
+                config={importConfig}
             />
 
-            <EnrollmentExportModal
+            <ExportDataModal
                 isOpen={ie.isExportModalOpen}
                 onClose={() => ie.setIsExportModalOpen(false)}
-                enrollments={enrollments}
+                items={enrollments}
                 selectedIds={selectedIds}
                 exportScope={ie.exportScope}
                 setExportScope={ie.setExportScope}
@@ -1111,17 +1100,17 @@ export default function EnrollmentPage() {
                 handleExportCSV={ie.handleExportCSV}
                 handleExportExcel={ie.handleExportExcel}
                 handleExportPDF={ie.handleExportPDF}
-                addToast={addToast}
+                config={EXPORT_CONFIG}
             />
 
-            <EnrollmentStatsModal
+            <StatsModal
                 isOpen={isStatsModalOpen}
                 onClose={() => setIsStatsModalOpen(false)}
                 enrollments={allEnrollments}
                 waves={waves}
             />
 
-            <EnrollmentAssessmentModal
+            <AssessmentModal
                 isOpen={isAssessmentOpen}
                 onClose={() => setIsAssessmentOpen(false)}
                 onSubmit={handleAssessmentSubmit}
@@ -1129,7 +1118,7 @@ export default function EnrollmentPage() {
                 submitting={submitting}
             />
 
-            <EnrollmentPaymentModal
+            <PaymentModal
                 isOpen={isPaymentOpen}
                 onClose={() => { setIsPaymentOpen(false); setPaymentEnrollment(null); }}
                 enrollment={activePaymentEnrollment}

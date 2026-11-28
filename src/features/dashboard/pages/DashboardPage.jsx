@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useState, useCallback, memo, lazy, Suspense, useRef } from 'react'
 import StatsCarousel from '@shared/components/StatsCarousel'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-    faUsers,
-    faClipboardList,
-    faExclamationTriangle,
-    faTrophy,
-    faRotate,
-    faDownload,
-    faFilePdf,
-    faSearch
-} from '@fortawesome/free-solid-svg-icons'
+import { ClipboardList, FileText, RotateCw, TriangleAlert, Trophy, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import DashboardLayout from '@core/layouts/DashboardLayout'
 import Breadcrumb from '@shared/components/Breadcrumb'
@@ -21,12 +11,12 @@ import { StatCard, EmptyState } from '@shared/components/DataDisplay'
 const AnalyticsRow = lazy(() => import('@features/dashboard/components/AnalyticsRow'))
 
 // Lazy loaded widgets for optimal performance & code splitting
-const WeeklyTrendChart = lazy(() => import('@features/dashboard/components/widgets/WeeklyTrendChart').then(m => ({ default: m.WeeklyTrendChart })))
+const TrendChart = lazy(() => import('@features/dashboard/components/widgets/TrendChart').then(m => ({ default: m.TrendChart })))
 const RecentReports = lazy(() => import('@features/dashboard/components/widgets/RecentReports').then(m => ({ default: m.RecentReports })))
-const PointsConfigPie = lazy(() => import('@features/dashboard/components/widgets/PointsConfigPie').then(m => ({ default: m.PointsConfigPie })))
+const PointsPie = lazy(() => import('@features/dashboard/components/widgets/PointsPie').then(m => ({ default: m.PointsPie })))
 const QuickActions = lazy(() => import('@features/dashboard/components/widgets/QuickActions').then(m => ({ default: m.QuickActions })))
 const GatePresence = lazy(() => import('@features/dashboard/components/widgets/GatePresence').then(m => ({ default: m.GatePresence })))
-const TaskCenterWidget = lazy(() => import('@features/dashboard/components/widgets/TaskCenterWidget').then(m => ({ default: m.TaskCenterWidget })))
+const TaskWidget = lazy(() => import('@features/dashboard/components/widgets/TaskWidget').then(m => ({ default: m.TaskWidget })))
 import { useAuth } from '@context/Auth'
 import { supabase } from '@lib/supabase'
 
@@ -92,7 +82,7 @@ export default function DashboardPage() {
     const [recentGate, setRecentGate] = useState([])      // [{id, name, type, time}]
 
     const COLORS = useMemo(() => ([
-        '#ef4444', '#f59e0b', '#6366f1', '#8b5cf6', '#10b981', '#3b82f6'
+        '#ef4444', '#f97316', '#f59e0b', '#6366f1', '#94a3b8'
     ]), [])
 
     const fetchDashboardData = useCallback(async (isSilent = false) => {
@@ -179,11 +169,11 @@ export default function DashboardPage() {
                     const sorted = [...freq.entries()].sort((a, b) => b[1] - a[1])
                     const top = sorted.slice(0, 4)
                     const restSum = sorted.slice(4).reduce((acc, [, v]) => acc + v, 0)
-                    const COLORS = ['#ef4444', '#f59e0b', '#6366f1', '#10b981', '#3b82f6']
+                    const PIE_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#6366f1', '#94a3b8']
 
                     pie = [
-                        ...top.map(([name, value], idx) => ({ name, value, color: COLORS[idx % COLORS.length] })),
-                        ...(restSum > 0 ? [{ name: 'Lainnya', value: restSum, color: COLORS[3] }] : []),
+                        ...top.map(([name, value], idx) => ({ name, value, color: PIE_COLORS[idx % PIE_COLORS.length] })),
+                        ...(restSum > 0 ? [{ name: 'Lainnya', value: restSum, color: PIE_COLORS[4] }] : []),
                     ]
                 }
             }
@@ -280,24 +270,23 @@ export default function DashboardPage() {
 
     const STATS = useMemo(() => ([
         {
-            icon: faUsers,
+            icon: Users,
             label: 'Total Siswa',
             value: loading ? '…' : String(stats.totalStudents),
             subValue: stats.trendStudents,
-            color: 'indigo',
+            color: 'primary',
             onClick: () => navigate('/students')
         },
         {
-            icon: faClipboardList,
+            icon: ClipboardList,
             label: 'Laporan Hari Ini',
             value: loading ? '…' : String(stats.todayReports),
             subValue: stats.trendReports,
-            borderColor: 'blue-500',
-            iconBg: 'bg-blue-500/10 text-blue-600',
+            color: 'primary',
             onClick: () => navigate('/reports')
         },
         {
-            icon: faExclamationTriangle,
+            icon: TriangleAlert,
             label: 'Pelanggaran',
             value: loading ? '…' : String(stats.weekPoin),
             trend: stats.trendPoin,
@@ -306,7 +295,7 @@ export default function DashboardPage() {
             onClick: () => navigate('/reports?type=pelanggaran')
         },
         {
-            icon: faTrophy,
+            icon: Trophy,
             label: 'Prestasi',
             value: loading ? '…' : String(stats.weekAchievements),
             trend: stats.trendAchievements,
@@ -318,7 +307,7 @@ export default function DashboardPage() {
 
     return (
         <DashboardLayout title="Dashboard">
-            <div ref={dashboardRef} className="p-4 md:p-6 max-w-[1800px] mx-auto">
+            <div ref={dashboardRef}>
 
                 {/* ── PAGE HEADER ── */}
                 <PageHeader
@@ -333,24 +322,24 @@ export default function DashboardPage() {
                     subtitle={
                         <span className="flex items-center gap-2">
                             Ringkasan aktivitas perilaku siswa hari ini.
-                            <span className="w-1 h-1 rounded-full bg-[var(--color-border)]" />
-                            <span className="text-[10px] font-bold opacity-50 uppercase tracking-tighter">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-border)]" />
+                            <span className="text-xs font-bold opacity-60 uppercase tracking-tight">
                                 Updated: {lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                             </span>
                         </span>
                     }
                     actions={
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                             {/* ── EXPORT SUMMARY ── */}
                             <button
                                 onClick={handleExportPDF}
                                 disabled={loading || isRefreshing}
                                 data-html2canvas-ignore="true"
-                                className="h-9 w-9 sm:w-auto sm:px-3 rounded-lg border flex items-center justify-center sm:justify-start gap-2 transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                                className="h-9.5 sm:h-10 w-9 sm:w-auto sm:px-3.5 rounded-xl border flex items-center justify-center sm:justify-start gap-2 transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                                 title="Download Laporan PDF"
                             >
-                                <FontAwesomeIcon icon={faFilePdf} className="text-sm" />
-                                <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">
+                                <FileText className="w-4 h-4" />
+                                <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">
                                     Export Summary
                                 </span>
                             </button>
@@ -360,11 +349,11 @@ export default function DashboardPage() {
                                 disabled={loading || isRefreshing}
                                 data-html2canvas-ignore="true"
                                 aria-label="Refresh Dashboard Data"
-                                className={`h-9 w-9 sm:w-auto sm:px-3 rounded-lg border flex items-center justify-center sm:justify-start gap-2 transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] ${isRefreshing ? 'opacity-50 cursor-not-allowed scale-95' : ''}`}
+                                className={`h-9.5 sm:h-10 w-9 sm:w-auto sm:px-3.5 rounded-xl border flex items-center justify-center sm:justify-start gap-2 transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] ${isRefreshing ? 'opacity-50 cursor-not-allowed scale-95' : ''}`}
                                 title="Refresh Data"
                             >
-                                <FontAwesomeIcon icon={faRotate} className={`text-sm ${isRefreshing ? 'animate-spin' : ''}`} />
-                                <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">
+                                <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                                <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">
                                     Refresh
                                 </span>
                             </button>
@@ -373,7 +362,7 @@ export default function DashboardPage() {
                 />
 
                 {/* ── STATS CAROUSEL ── */}
-                <div className="min-h-[110px] mb-4">
+                <div className="min-h-[120px] mb-4">
                     <StatsCarousel count={STATS.length}>
                         {STATS.map((stat, idx) => (
                             <StatCard
@@ -384,6 +373,7 @@ export default function DashboardPage() {
                                 trend={stat.trend}
                                 trendUp={stat.trendUp}
                                 loading={loading}
+                                color={stat.color}
                                 borderColor={stat.borderColor}
                                 iconBg={stat.iconBg}
                             />
@@ -391,19 +381,19 @@ export default function DashboardPage() {
                     </StatsCarousel>
                 </div>
 
-                <div className="flex flex-col lg:flex-row gap-4 mb-6">
+                <div className="flex flex-col lg:flex-row gap-5 mb-6">
                     {/* ── LEFT MAIN COLUMN ── */}
-                    <div className="flex-1 min-w-0 flex flex-col gap-4">
+                    <div className="flex-1 min-w-0 flex flex-col gap-5">
                         <Suspense fallback={
-                            <div className="glass rounded-[1.5rem] p-6 h-[400px] animate-pulse bg-[var(--color-surface-alt)] flex flex-col gap-4">
+                            <div className="rounded-[1.5rem] p-6 h-[400px] animate-pulse bg-[var(--color-surface-alt)] border border-border flex flex-col gap-4">
                                 <div className="flex justify-between items-center"><div className="h-4 w-32 bg-gray-400/20 rounded" /><div className="h-4 w-24 bg-gray-400/20 rounded" /></div>
                                 <div className="flex-1 bg-gray-400/10 rounded-2xl" />
                             </div>
                         }>
-                            <WeeklyTrendChart chartData={chartData} loading={loading} />
+                            <TrendChart chartData={chartData} loading={loading} />
                         </Suspense>
                         <Suspense fallback={
-                            <div className="glass rounded-[1.5rem] p-6 h-[380px] animate-pulse bg-[var(--color-surface-alt)] flex flex-col gap-4">
+                            <div className="rounded-[1.5rem] p-6 h-[380px] animate-pulse bg-[var(--color-surface-alt)] border border-border flex flex-col gap-4">
                                 <div className="h-4 w-40 bg-gray-400/20 rounded mb-2" />
                                 {[1, 2, 3, 4].map(idx => (
                                     <div key={idx} className="flex gap-4 items-center"><div className="w-10 h-10 bg-gray-400/20 rounded-xl" /><div className="flex-1 h-3 bg-gray-400/10 rounded" /></div>
@@ -415,25 +405,25 @@ export default function DashboardPage() {
                     </div>
 
                     {/* ── RIGHT STICKY SIDEBAR ── */}
-                    <div className="w-full lg:w-[320px] xl:w-[360px] shrink-0 flex flex-col gap-4 sticky top-6 self-start">
+                    <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 flex flex-col gap-5 sticky top-6 self-start">
                         <Suspense fallback={
-                            <div className="glass rounded-[1.5rem] p-5 h-[200px] animate-pulse bg-[var(--color-surface-alt)]" />
+                            <div className="rounded-[1.5rem] p-5 h-[200px] animate-pulse bg-[var(--color-surface-alt)] border border-border" />
                         }>
-                            <TaskCenterWidget />
+                            <TaskWidget />
                         </Suspense>
                         <Suspense fallback={
-                            <div className="glass rounded-[1.5rem] p-6 h-[280px] animate-pulse bg-[var(--color-surface-alt)] flex flex-col items-center justify-center gap-4">
+                            <div className="rounded-[1.5rem] p-6 h-[280px] animate-pulse bg-[var(--color-surface-alt)] border border-border flex flex-col items-center justify-center gap-4">
                                 <div className="w-40 h-40 rounded-full border-8 border-gray-400/10" />
                                 <div className="h-3 w-32 bg-gray-400/20 rounded" />
                             </div>
                         }>
-                            <PointsConfigPie pieData={pieData} loading={loading} />
+                            <PointsPie pieData={pieData} loading={loading} />
                         </Suspense>
-                        <Suspense fallback={<div className="glass rounded-[1.5rem] p-5 h-[240px] animate-pulse bg-[var(--color-surface-alt)]" />}>
+                            <Suspense fallback={<div className="rounded-[1.5rem] p-5 h-[240px] animate-pulse bg-[var(--color-surface-alt)] border border-border" />}>
                             <QuickActions />
                         </Suspense>
                         <Suspense fallback={
-                            <div className="glass rounded-[1.5rem] p-5 h-[300px] animate-pulse bg-[var(--color-surface-alt)] flex flex-col gap-3">
+                            <div className="rounded-[1.5rem] p-5 h-[300px] animate-pulse bg-[var(--color-surface-alt)] border border-border flex flex-col gap-3">
                                 <div className="h-4 w-32 bg-gray-400/20 rounded mb-2" />
                                 {[1, 2, 3].map(i => <div key={i} className="h-12 bg-gray-400/10 rounded-xl" />)}
                             </div>
@@ -444,7 +434,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* ── BOTTOM ROW: Analytics ── */}
-                <Suspense fallback={<div className="grid lg:grid-cols-2 gap-4"><div className="glass rounded-[1.5rem] p-5 h-[220px] animate-pulse bg-[var(--color-surface-alt)]" /><div className="glass rounded-[1.5rem] p-5 h-[220px] animate-pulse bg-[var(--color-surface-alt)]" /></div>}>
+                <Suspense fallback={<div className="grid lg:grid-cols-2 gap-4"><div className="rounded-[1.5rem] p-5 h-[220px] animate-pulse bg-[var(--color-surface-alt)] border border-border" /><div className=" rounded-[1.5rem] p-5 h-[220px] animate-pulse bg-[var(--color-surface-alt)]" /></div>}>
                     <AnalyticsRow raportProgress={raportProgress} riskStudents={riskStudents} classRanking={classRanking} loading={loading} />
                 </Suspense>
             </div>

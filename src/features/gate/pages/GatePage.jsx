@@ -17,20 +17,20 @@ import {
   StatCard,
   EmptyState,
   Modal,
-  BulkActionsBar
+  ActionBar
 } from '@shared/components'
 import { useToast } from '@context/Toast'
 import { useAuth } from '@context/Auth'
 import { logAudit } from '@utils/auditLogger'
 import { useLanguage } from '@context/Language'
 import {
-  useGateCore,
+  useCore,
   fmtDate, fmtTime, fmtDateTime,
   durasi, startOfDay, addDays, nowTimeStr, nowDateStr,
   dateTimeToISO, timeStrToISO,
   sendLogNotification, sendDailySummary,
-} from '@features/gate/hooks/useGateCore'
-import { useGateImportExport } from '@features/gate/hooks/useGateImportExport'
+} from '@features/gate/hooks/useCore'
+import { useImportExport } from '@features/gate/hooks/useImportExport'
 import {
   buildPrintHTMLDetail, buildPrintHTMLRingkasan,
   buildCSVRingkasan, buildCSVDetail,
@@ -42,22 +42,22 @@ import {
   PRESETS_GURU, PRESETS_KARYAWAN, PRESETS_SANTRI, PRESETS_TAMU, MONTHS_ID
 } from '@features/gate/utils/gateConstants'
 
-import ConfirmTimeModal from '@features/gate/ui/modals/ConfirmTimeModal'
-import EditLogModal from '@features/gate/ui/modals/EditLogModal'
-import ConfigModal from '@features/gate/ui/modals/ConfigModal'
-import PrintOptionsModal from '@features/gate/ui/modals/PrintOptionsModal'
-import BulkCheckoutModal from '@features/gate/ui/modals/BulkCheckoutModal'
-import BulkDeleteModal from '@features/gate/ui/modals/BulkDeleteModal'
+import ConfirmTime from '@features/gate/components/ConfirmTime'
+import EditLog from '@features/gate/components/EditLog'
+import ConfigModal from '@features/gate/components/ConfigModal'
+import PrintOptions from '@features/gate/components/PrintOptions'
+import BulkCheckout from '@features/gate/components/BulkCheckout'
+import BulkDelete from '@features/gate/components/BulkDelete'
 
-import FormInternal from '@features/gate/ui/forms/FormInternal'
-import FormTamu from '@features/gate/ui/forms/FormTamu'
-import QuickGuide from '@features/gate/ui/QuickGuide'
-import LogCard from '@features/gate/ui/LogCard'
-import GateFilterBar from '@features/gate/ui/GateFilterBar'
-import GateTableRow from '@features/gate/ui/GateTableRow'
-import LiveClock from '@features/gate/ui/LiveClock'
-import GateReconcilePanel from '@features/leave-permit/ui/GateReconcilePanel'
-import useLeavePermitCore from '@features/leave-permit/hooks/useLeavePermitCore'
+import FormInternal from '@features/gate/components/FormInternal'
+import FormTamu from '@features/gate/components/FormTamu'
+import QuickGuide from '@features/gate/components/QuickGuide'
+import LogCard from '@features/gate/components/LogCard'
+import FilterBar from '@features/gate/components/FilterBar'
+import TableRow from '@features/gate/components/TableRow'
+import LiveClock from '@features/gate/components/LiveClock'
+import ReconcilePanel from '@features/leave-permit/ui/ReconcilePanel'
+import usePermitCore from '@features/leave-permit/hooks/useCore'
 
 
 // ─── Skeletons ──────────────────────────────────────────────────────────────
@@ -112,7 +112,7 @@ function TableSkeleton({ cols = 5, rows = 6 }) {
   )
 }
 
-// DateTimeInput now imported from GateForms.jsx
+// DateTime now imported from GateForms.jsx
 
 // QuickGuide now imported from GateForms.jsx
 
@@ -132,13 +132,13 @@ function TableSkeleton({ cols = 5, rows = 6 }) {
 
 // FormTamu now imported from GateForms.jsx
 
-// ─── ConfirmTimeModal ─────────────────────────────────────────────────────────
+// ─── ConfirmTime ─────────────────────────────────────────────────────────
 
-// ConfirmTimeModal now imported from GateModals.jsx
+// ConfirmTime now imported from GateModals.jsx
 
-// ─── EditLogModal ─────────────────────────────────────────────────────────────
+// ─── EditLog ─────────────────────────────────────────────────────────────
 
-// EditLogModal now imported from GateModals.jsx
+// EditLog now imported from GateModals.jsx
 
 // ─── LogCard ──────────────────────────────────────────────────────────────────
 
@@ -147,6 +147,67 @@ function TableSkeleton({ cols = 5, rows = 6 }) {
 // ─── ConfigModal ──────────────────────────────────────────────────────────────
 
 // ConfigModal now imported from GateModals.jsx
+
+// ─── UI tokens & small shared pieces (konsistensi tipografi) ────────────────
+const UI = {
+  card: 'bg-surface border border-border rounded-2xl p-4 sm:p-5',
+  cardTitle: 'text-sm font-semibold text-[var(--color-text)] leading-tight',
+  hint: 'text-xs text-[var(--color-text-muted)]',
+  control: 'h-10 rounded-lg',
+}
+
+const CHIP_COLORS = {
+  indigo: 'text-indigo-600 bg-indigo-500/10',
+  rose: 'text-rose-600 bg-rose-500/10',
+  emerald: 'text-emerald-600 bg-emerald-500/10',
+  amber: 'text-amber-600 bg-amber-500/10',
+}
+
+function StatChip({ icon: Icon, label, value, color, loading }) {
+  return (
+    <div className="flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] shrink-0">
+      <span className={`w-6 h-6 rounded-md flex items-center justify-center ${CHIP_COLORS[color]}`}>
+        <Icon className="w-3.5 h-3.5" />
+      </span>
+      <span className="text-sm font-semibold tabular-nums text-[var(--color-text)]">{loading ? '–' : value}</span>
+      <span className={`${UI.hint} whitespace-nowrap`}>{label}</span>
+    </div>
+  )
+}
+
+function StatusPanel({ title, subtitle, count, countLabel, tone, loading, emptyIcon: EmptyIcon, emptyText, headerExtra, children }) {
+  const isEmpty = !loading && count === 0
+  const toneActive = tone === 'rose' ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'
+  return (
+    <div className={UI.card}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className={UI.cardTitle}>{title}</h3>
+          <p className={`${UI.hint} mt-0.5`}>{subtitle}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {headerExtra}
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums ${count > 0 ? toneActive : 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)]'}`}>
+            {countLabel}
+          </span>
+        </div>
+      </div>
+
+      {loading && (
+        <div className="space-y-2 mt-3">{[1, 2].map(i => <div key={i} className="h-14 rounded-xl bg-[var(--color-surface-alt)] animate-pulse" />)}</div>
+      )}
+
+      {isEmpty && (
+        <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-[var(--color-surface-alt)]/60 px-3 py-2.5">
+          <EmptyIcon className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" />
+          <p className={UI.hint}>{emptyText}</p>
+        </div>
+      )}
+
+      {!loading && count > 0 && <div className="space-y-2 mt-3">{children}</div>}
+    </div>
+  )
+}
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
@@ -176,9 +237,10 @@ export default function GatePage() {
   const [searchRekap, setSearchRekap] = useState('')
   const [rekapView, setRekapView] = useState('log')
   const [showConfig, setShowConfig] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
   const [showPrintModal, setShowPrintModal] = useState(false)
-  const [showBulkCheckoutModal, setShowBulkCheckoutModal] = useState(false)
-  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
+  const [showBulkCheckout, setShowBulkCheckout] = useState(false)
+  const [showBulkDelete, setShowBulkDelete] = useState(false)
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false)
 
   useEffect(() => {
@@ -207,9 +269,9 @@ export default function GatePage() {
     handleSaveEdit, handleDeleteLog,
     handleBulkCheckout, handleBulkDelete,
     handleSelectAll, toggleSelect, clearSelection,
-  } = useGateCore({ activeTab, rekapMode, rekapDate })
+  } = useCore({ activeTab, rekapMode, rekapDate })
 
-  const { confirmDeparture, confirmReturn } = useLeavePermitCore()
+  const { confirmDeparture, confirmReturn } = usePermitCore()
   const [reconcileLoading, setReconcileLoading] = useState(false)
 
   const handleConfirmDeparture = async (permit) => {
@@ -400,8 +462,8 @@ export default function GatePage() {
     return Array.from(map.values()).sort((a, b) => b.totalMs - a.totalMs)
   }, [rekapData, filterRekap, searchRekap])
 
-  // ── Print & Export (handled by useGateImportExport) ────────────────────────
-  const { handleExportCSV, executePrint } = useGateImportExport({
+  // ── Print & Export (handled by useImportExport) ────────────────────────
+  const { handleExportCSV, executePrint } = useImportExport({
     language,
     activeTab,
     rekapMode,
@@ -448,15 +510,15 @@ export default function GatePage() {
     const accessDeniedBack = language === 'en' ? 'Go Back' : language === 'ar' ? 'العودة' : 'Kembali'
     return (
       <DashboardLayout>
-        <div className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center">
           <div className="w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center">
             <Lock className="w-8 h-8 text-red-500" />
           </div>
           <div>
-            <h2 className="text-xl font-black text-[var(--color-text)] mb-1">{accessDeniedTitle}</h2>
-            <p className="text-[12px] text-[var(--color-text-muted)] max-w-xs">{accessDeniedDesc}</p>
+            <h2 className="text-xl font-bold text-[var(--color-text)] mb-1">{accessDeniedTitle}</h2>
+            <p className="text-sm text-[var(--color-text-muted)] max-w-xs">{accessDeniedDesc}</p>
           </div>
-          <button onClick={() => navigate(-1)} className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-[11px] font-black hover:opacity-90 transition-all">{accessDeniedBack}</button>
+          <button onClick={() => navigate(-1)} className="h-9 px-5 rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold hover:opacity-90 transition-all">{accessDeniedBack}</button>
         </div>
       </DashboardLayout>
     )
@@ -466,7 +528,7 @@ export default function GatePage() {
 
   return (
     <DashboardLayout>
-      <div className="p-4 md:p-6 max-w-[1800px] mx-auto">
+      <div>
 
         {/* PAGE HEADER */}
         <PageHeader
@@ -479,17 +541,17 @@ export default function GatePage() {
               <LiveClock />
               <div className="flex items-center gap-2">
                 <button onClick={() => navigate('/boarding/gate/kiosk')}
-                  className="h-9 px-3 rounded-lg border flex items-center justify-center text-xs font-black uppercase tracking-wider transition-all active:scale-95 bg-[var(--color-primary)] text-white hover:opacity-95 gap-1.5 shadow-sm"
+                  className="h-9 w-9 rounded-lg border border-transparent flex items-center justify-center transition-all active:scale-95 bg-[var(--color-primary)] text-white hover:opacity-95 shadow-sm"
                   title="Buka Mode Kios Mandiri (Self-Service)">
-                  <Monitor className="w-3.5 h-3.5" />
+                  <Monitor className="w-4 h-4" />
                 </button>
                 <button onClick={handleRefresh} disabled={isRefreshing || cooldown}
-                  className="h-9 w-10 rounded-lg border flex items-center justify-center text-sm transition-all bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] enabled:hover:text-[var(--color-text)] enabled:hover:bg-[var(--color-border)] enabled:active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="h-9 w-9 rounded-lg border flex items-center justify-center transition-all bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] enabled:hover:text-[var(--color-text)] enabled:hover:bg-[var(--color-border)] enabled:active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   title={tp('btnRefresh')}>
                   <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                 </button>
                 <button onClick={() => setShowConfig(true)}
-                  className="h-9 w-9 rounded-lg border flex items-center justify-center text-sm transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)]"
+                  className="h-9 w-9 rounded-lg border flex items-center justify-center transition-all active:scale-95 bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)]"
                   title={tp('btnConfig')}>
                   <Settings className="w-4 h-4" />
                 </button>
@@ -498,38 +560,26 @@ export default function GatePage() {
           }
         />
 
-        {/* STATS */}
-        <StatsCarousel count={4} className="mb-4">
-          {[
-            { key: 'total',     label: tp('totalToday'),      value: stats.total,     icon: ClipboardList, color: 'indigo' },
-            { key: 'keluar',    label: tp('siswaGuruKeluar'), value: stats.keluar,    icon: LogOut,        color: 'rose'   },
-            { key: 'dalamTamu', label: tp('tamuDiDalam'),     value: stats.dalamTamu, icon: Building2,     color: 'emerald'},
-            { key: 'tamu',      label: tp('kunjunganTamu'),   value: stats.tamu,      icon: Users,         color: 'amber'  },
-          ].map((s, i) => (
-            <StatCard
-              key={i}
-              icon={s.icon}
-              label={s.label}
-              value={s.value}
-              color={s.color}
-              loading={loadingLogs}
-              className="min-w-[200px]"
-            />
-          ))}
-        </StatsCarousel>
+        {/* STATS — strip ringkas satu baris */}
+        <div className="flex gap-2 mb-4 overflow-x-auto scrollbar-hide">
+          <StatChip icon={ClipboardList} label={tp('totalToday')} value={tNum(stats.total)} color="indigo" loading={loadingLogs} />
+          <StatChip icon={LogOut} label={tp('siswaGuruKeluar')} value={tNum(stats.keluar)} color="rose" loading={loadingLogs} />
+          <StatChip icon={Building2} label={tp('tamuDiDalam')} value={tNum(stats.dalamTamu)} color="emerald" loading={loadingLogs} />
+          <StatChip icon={Users} label={tp('kunjunganTamu')} value={tNum(stats.tamu)} color="amber" loading={loadingLogs} />
+        </div>
 
         {/* TABS — full width on mobile, auto on desktop */}
-        <div className="flex gap-1 p-1 rounded-2xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] mb-6 w-full lg:w-fit overflow-x-auto scrollbar-hide">
+        <div className="flex gap-1 p-1 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] mb-4 w-full lg:w-fit overflow-x-auto scrollbar-hide">
           {TABS.map(t => {
             const IconComp = t.icon
             return (
               <button key={t.key} onClick={() => setActiveTab(t.key)}
-                className={`flex-1 lg:flex-none h-8 px-3 sm:px-4 rounded-xl text-[11px] font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === t.key
-                  ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20'
+                className={`flex-1 lg:flex-none h-9 px-3.5 sm:px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${activeTab === t.key
+                  ? 'bg-[var(--color-primary)] text-white shadow-sm'
                   : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-                <IconComp className="w-3.5 h-3.5" />{t.label}
+                <IconComp className="w-4 h-4" />{t.label}
                 {t.key === 'log' && todayLogs.length > 0 && (
-                  <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full ${activeTab === t.key ? 'bg-white/20 text-white' : 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'}`}>
+                  <span className={`text-xs font-semibold px-1.5 rounded-full ${activeTab === t.key ? 'bg-white/20 text-white' : 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'}`}>
                     {tNum(todayLogs.length)}
                   </span>
                 )}
@@ -539,125 +589,95 @@ export default function GatePage() {
         </div>
 
         {/* ── TAB: INPUT ── */}
-        {activeTab === 'input' && (
-          <div className="grid lg:grid-cols-2 gap-6 items-start animate-in fade-in duration-200">
-            {/* Kolom kiri: Form */}
-            <div className="glass rounded-[1.5rem] p-5 h-fit">
-              {/* Mode switcher Internal / Tamu */}
-              <div className="flex gap-2 mb-5">
-                {[
-                  { k: 'internal', l: tp('internalLabel'), icon: Building2, desc: tp('internalDesc'), active: 'border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5', activeText: 'text-[var(--color-primary)]' },
-                  { k: 'tamu', l: tp('tamuLabel'), icon: Users, desc: tp('tamuDesc'), active: 'border-emerald-500/30 bg-emerald-500/5', activeText: 'text-emerald-600' },
-                ].map(m => {
-                  const IconComp = m.icon
-                  return (
-                    <button key={m.k} onClick={() => setInputMode(m.k)}
-                      className={`flex-1 py-2.5 px-3 rounded-xl border transition-all text-left ${inputMode === m.k ? m.active : 'border-[var(--color-border)] bg-[var(--color-surface-alt)] hover:bg-[var(--color-surface)]'}`}>
-                      <div className={`flex items-center gap-1.5 font-black text-[11px] sm:text-[12px] ${inputMode === m.k ? m.activeText : 'text-[var(--color-text-muted)]'}`}>
-                        <IconComp className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{m.l}</span>
-                      </div>
-                      <p className="text-[8px] sm:text-[9px] text-[var(--color-text-muted)] mt-0.5 font-medium line-clamp-1">{m.desc}</p>
-                    </button>
-                  )
-                })}
-              </div>
+        {activeTab === 'input' && (() => {
+          const outList = todayLogs.filter(l => l.visitor_type !== 'tamu' && !l.check_out)
+          const guestList = todayLogs.filter(l => l.visitor_type === 'tamu' && !l.check_out)
+          const peopleLabel = (n) => `${tNum(n)} ${language === 'en' ? 'people' : language === 'ar' ? 'أشخاص' : 'Orang'}`
+          const renderCard = (log) => (
+            <LogCard key={log.id} log={log} onReturn={handleReturn} onCheckout={handleCheckout} onEdit={setEditLog}
+              selectionMode={selectionMode} onToggleSelect={toggleSelect} isSelected={selectedIds.includes(log.id)} />
+          )
+          return (
+            <div className="grid lg:grid-cols-2 gap-4 items-start animate-in fade-in duration-200">
+              {/* Kolom kiri: Form */}
+              <div className={UI.card}>
+                {/* Mode switcher: satu segmented control, satu baris */}
+                <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)]">
+                  {[
+                    { k: 'internal', l: tp('internalLabel'), icon: Building2, activeText: 'text-[var(--color-primary)]' },
+                    { k: 'tamu', l: tp('tamuLabel'), icon: Users, activeText: 'text-emerald-600' },
+                  ].map(m => {
+                    const IconComp = m.icon
+                    const on = inputMode === m.k
+                    return (
+                      <button key={m.k} onClick={() => setInputMode(m.k)}
+                        title={m.k === 'internal' ? tp('internalDesc') : tp('tamuDesc')}
+                        className={`h-9 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-all ${on ? `bg-[var(--color-surface)] shadow-sm ${m.activeText}` : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
+                        <IconComp className="w-4 h-4 shrink-0" /><span className="truncate">{m.l}</span>
+                      </button>
+                    )
+                  })}
+                </div>
 
-              {/* Form content — flex-1 agar mendorong tombol submit ke bawah */}
-              <div className="flex-1">
                 {inputMode === 'internal'
                   ? <FormInternal internalList={internalList} onSubmit={handleSubmit} loading={submitting} />
                   : <FormTamu onSubmit={handleSubmit} loading={submitting} />
                 }
-              </div>
 
-              {/* Cara Penggunaan / Guide moved back to Left Column below search/form */}
-              <div className="mt-4 pt-4 border-t border-[var(--color-border)]/40">
-                <QuickGuide mode={inputMode} />
-              </div>
-            </div>
-
-            {/* Kolom kanan: Status — Mengikuti konten agar tidak terlalu ditarik ke bawah */}
-            <div className="flex flex-col gap-4">
-
-              {/* Sedang Keluar */}
-              <div className="glass rounded-[1.5rem] p-5">
-                <div className="flex items-center justify-between mb-5">
-                  <div>
-                    <p className="text-[13px] font-black text-[var(--color-text)]">{tp('sedangKeluarTitle')}</p>
-                    <p className="text-[10px] text-[var(--color-text-muted)] opacity-70 mt-0.5">{tp('sedangKeluarSub')}</p>
-                  </div>
-                  <div className={`px-2 py-1 rounded-lg text-[9px] font-black tabular-nums transition-all ${stats.keluar > 0 ? 'bg-rose-500/10 text-rose-600 shadow-sm' : 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)]/50'}`}>
-                    {tNum(stats.keluar)} {language === 'en' ? 'PEOPLE' : language === 'ar' ? 'أشخاص' : 'ORANG'}
-                  </div>
+                {/* Panduan: tersembunyi secara default */}
+                <div className="mt-4 pt-3 border-t border-[var(--color-border)]/40">
+                  <button type="button" onClick={() => setShowGuide(v => !v)}
+                    className={`${UI.hint} flex items-center gap-1.5 hover:text-[var(--color-text)] transition-colors`}>
+                    <Keyboard className="w-3.5 h-3.5" />
+                    <span className="font-semibold uppercase tracking-wide">Cara penggunaan</span>
+                    <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showGuide ? 'rotate-90' : ''}`} />
+                  </button>
+                  {showGuide && <div className="mt-3"><QuickGuide mode={inputMode} /></div>}
                 </div>
+              </div>
 
-                {/* Bulk Selection Toolbar */}
-                {stats.keluar > 0 && (
-                  <div className="flex items-center justify-between mb-3 px-1">
+              {/* Kolom kanan: Status */}
+              <div className="flex flex-col gap-4">
+                <StatusPanel
+                  title={tp('sedangKeluarTitle')}
+                  subtitle={tp('sedangKeluarSub')}
+                  count={outList.length}
+                  countLabel={peopleLabel(stats.keluar)}
+                  tone="rose"
+                  loading={loadingLogs}
+                  emptyIcon={Check}
+                  emptyText={tp('emptyHadirTitle')}
+                  headerExtra={outList.length > 0 && (
                     <button onClick={() => { setSelectionMode(!selectionMode); setSelectedIds([]) }}
-                      className={`text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-md transition-all ${selectionMode ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
+                      className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all ${selectionMode ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
                       {selectionMode ? tp('btnCancelSelect') : tp('btnMultiSelect')}
                     </button>
-                  </div>
-                )}
+                  )}
+                >
+                  {outList.map(renderCard)}
+                </StatusPanel>
 
-                {loadingLogs
-                  ? <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl bg-[var(--color-surface-alt)] animate-pulse" />)}</div>
-                  : todayLogs.filter(l => (l.visitor_type !== 'tamu') && !l.check_out).length === 0
-                    ? <EmptyState
-                      variant="plain"
-                      color="emerald"
-                      icon={Check}
-                      title={tp('emptyHadirTitle')}
-                      description={tp('emptyHadirDesc')}
-                    />
-                    : <div className="space-y-2">
-                      {todayLogs.filter(l => (l.visitor_type !== 'tamu') && !l.check_out).map(log => (
-                        <LogCard key={log.id} log={log} onReturn={handleReturn} onCheckout={handleCheckout} onEdit={setEditLog}
-                          selectionMode={selectionMode} onToggleSelect={toggleSelect} isSelected={selectedIds.includes(log.id)} />
-                      ))}
-                    </div>
-                }
-              </div>
-
-              {/* Tamu di Dalam */}
-              <div className="glass rounded-[1.5rem] p-5">
-                <div className="flex items-center justify-between mb-5">
-                  <div>
-                    <p className="text-[13px] font-black text-[var(--color-text)]">{tp('tamuDiDalamTitle')}</p>
-                    <p className="text-[10px] text-[var(--color-text-muted)] opacity-70 mt-0.5">{tp('tamuDiDalamSub')}</p>
-                  </div>
-                  <div className={`px-2 py-1 rounded-lg text-[9px] font-black tabular-nums transition-all ${stats.dalamTamu > 0 ? 'bg-emerald-500/10 text-emerald-600 shadow-sm' : 'bg-[var(--color-surface-alt)] text-[var(--color-text-muted)]/50'}`}>
-                    {tNum(stats.dalamTamu)} {language === 'en' ? 'PEOPLE' : language === 'ar' ? 'أشخاص' : 'ORANG'}
-                  </div>
-                </div>
-                {loadingLogs
-                  ? <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl bg-[var(--color-surface-alt)] animate-pulse" />)}</div>
-                  : todayLogs.filter(l => l.visitor_type === 'tamu' && !l.check_out).length === 0
-                    ? <EmptyState
-                      variant="plain"
-                      color="slate"
-                      icon={Users}
-                      title={tp('emptyTamuTitle')}
-                      description={tp('emptyTamuDesc')}
-                    />
-                    : <div className="space-y-2">
-                      {todayLogs.filter(l => l.visitor_type === 'tamu' && !l.check_out).map(log => (
-                        // FIX UX #2: tambahkan selectionMode support ke panel Tamu di Dalam
-                        <LogCard key={log.id} log={log} onReturn={handleReturn} onCheckout={handleCheckout} onEdit={setEditLog}
-                          selectionMode={selectionMode} onToggleSelect={toggleSelect} isSelected={selectedIds.includes(log.id)} />
-                      ))}
-                    </div>
-                }
+                <StatusPanel
+                  title={tp('tamuDiDalamTitle')}
+                  subtitle={tp('tamuDiDalamSub')}
+                  count={guestList.length}
+                  countLabel={peopleLabel(stats.dalamTamu)}
+                  tone="emerald"
+                  loading={loadingLogs}
+                  emptyIcon={Users}
+                  emptyText={tp('emptyTamuTitle')}
+                >
+                  {guestList.map(renderCard)}
+                </StatusPanel>
               </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
 
         {/* ── TAB: LOG HARI INI ── */}
         {activeTab === 'log' && (
-          <div className="glass rounded-[1.5rem] overflow-hidden animate-in fade-in duration-200">
-            <GateFilterBar
+          <div className="bg-surface border border-border rounded-[1.5rem] overflow-hidden animate-in fade-in duration-200">
+            <FilterBar
               searchLog={searchLog}
               setSearchLog={setSearchLog}
               filterType={filterType}
@@ -693,7 +713,7 @@ export default function GatePage() {
                   description={todayLogs.length === 0 ? (language === 'en' ? 'No activities recorded for today.' : language === 'ar' ? 'لم يتم تسجيل أي أنشطة لهذا اليوم.' : 'Tidak ada aktivitas tercatat untuk hari ini.') : (language === 'en' ? 'No results matched your search or filters.' : language === 'ar' ? 'لم تتطابق أي نتائج مع الفلاتر أو البحث.' : 'Tidak ada hasil yang cocok dengan filter atau pencarian Anda.')}
                   action={(filterType !== 'all' || filterStatus !== 'all' || searchLog) && (
                     <button onClick={() => { setFilterType('all'); setFilterStatus('all'); setSearchLog('') }}
-                      className="h-8 px-4 rounded-xl border border-[var(--color-border)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
+                      className="h-8 px-4 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
                       {language === 'en' ? 'Reset Filters' : language === 'ar' ? 'إعادة ضبط الفلاتر' : 'Reset Filter'}
                     </button>
                   )}
@@ -715,40 +735,40 @@ export default function GatePage() {
                       const IconComp = meta.icon
                       return (
                         <div key={log.id}
-                          className={`flex items-center gap-2.5 px-3 py-2.5 transition-colors ${selectedIds.includes(log.id) ? 'bg-[var(--color-primary)]/5' : ''} ${etaPassed ? 'bg-red-500/5' : overTime ? 'bg-amber-500/5' : ''}`}
+                          className={`flex items-center gap-2.5 px-3 py-3 transition-colors ${selectedIds.includes(log.id) ? 'bg-[var(--color-primary)]/5' : ''} ${etaPassed ? 'bg-red-500/5' : overTime ? 'bg-amber-500/5' : ''}`}
                           onClick={selectionMode ? () => toggleSelect(log.id) : undefined}>
                           {selectionMode && (
                             <input type="checkbox" checked={selectedIds.includes(log.id)}
                               onChange={() => toggleSelect(log.id)}
                               className="w-4 h-4 rounded border-2 border-[var(--color-border)] text-[var(--color-primary)] shrink-0 cursor-pointer" />
                           )}
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
-                            <IconComp className={`w-3.5 h-3.5 ${meta.color}`} />
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
+                            <IconComp className={`w-4 h-4 ${meta.color}`} />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-[12px] font-black text-[var(--color-text)] truncate">{log.visitor_name}</span>
-                              <span className={`text-[8.5px] font-black px-1.5 py-0.5 rounded shrink-0 ${meta.bg} ${meta.color}`}>{meta.label}</span>
-                              {isActive && <span className={`text-[8px] font-black px-1 py-0.5 rounded shrink-0 ${isInternal ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
+                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                              <span className="text-sm font-bold text-[var(--color-text)] truncate">{log.visitor_name}</span>
+                              <span className={`text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${meta.bg} ${meta.color}`}>{meta.label}</span>
+                              {isActive && <span className={`text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${isInternal ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
                                 {isInternal ? '● Keluar' : '● Masuk'}
                               </span>}
-                              {etaPassed && <span className="text-[8px] font-black px-1 py-0.5 rounded shrink-0 bg-red-600 text-white">Lewat ETA</span>}
+                              {etaPassed && <span className="text-xs font-bold px-1.5 py-0.5 rounded shrink-0 bg-red-600 text-white">Lewat ETA</span>}
                             </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] text-[var(--color-text-muted)] font-medium truncate">{translatePurpose(log.purpose, language)}</span>
-                              <span className="text-[9px] text-[var(--color-text-muted)] shrink-0 opacity-70">{fmtTime(log.check_in, language)}{dur ? ` · ${dur}` : ''}</span>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs text-[var(--color-text-muted)] font-medium truncate">{translatePurpose(log.purpose, language)}</span>
+                              <span className="text-xs text-[var(--color-text-muted)] shrink-0">{fmtTime(log.check_in, language)}{dur ? ` · ${dur}` : ''}</span>
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             {isActive && (
                               <button onClick={e => { e.stopPropagation(); isInternal ? onReturn(log) : onCheckout(log) }}
-                                className={`h-7 w-7 rounded-lg flex items-center justify-center transition-all active:scale-95 ${isInternal ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
-                                {isInternal ? <LogIn className="w-3.5 h-3.5" /> : <LogOut className="w-3.5 h-3.5" />}
+                                className={`h-8 w-8 rounded-lg flex items-center justify-center transition-all active:scale-95 ${isInternal ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+                                {isInternal ? <LogIn className="w-4 h-4" /> : <LogOut className="w-4 h-4" />}
                               </button>
                             )}
                             <button onClick={e => { e.stopPropagation(); setEditLog(log) }}
-                              className="h-7 w-7 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] flex items-center justify-center transition-all">
-                              <Edit2 className="w-3 h-3" />
+                              className="h-8 w-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] flex items-center justify-center transition-all">
+                              <Edit2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
@@ -762,7 +782,7 @@ export default function GatePage() {
                       <thead>
                         <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]/60">
                           {selectionMode && (
-                            <th className="w-10 px-3 py-1.5 text-left">
+                            <th className="w-10 px-3 py-2 text-left">
                               <input
                                 type="checkbox"
                                 checked={allSelected}
@@ -771,29 +791,29 @@ export default function GatePage() {
                               />
                             </th>
                           )}
-                          <th className="px-4 py-1.5 text-start text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                          <th className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {language === 'en' ? 'Name' : language === 'ar' ? 'الاسم' : 'Nama'}
                           </th>
-                          <th className="px-4 py-1.5 text-start text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                          <th className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {language === 'en' ? 'Purpose' : language === 'ar' ? 'الغرض' : 'Keperluan'}
                           </th>
-                          <th className="px-4 py-1.5 text-start text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                          <th className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {language === 'en' ? 'In / ETA' : language === 'ar' ? 'الدخول / المتوقع' : 'Masuk / ETA'}
                           </th>
-                          <th className="px-4 py-1.5 text-start text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                          <th className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {language === 'en' ? 'Duration' : language === 'ar' ? 'المدة' : 'Durasi'}
                           </th>
-                          <th className="px-4 py-1.5 text-start text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                          <th className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
                             {language === 'en' ? 'Status' : language === 'ar' ? 'الحالة' : 'Status'}
                           </th>
-                          <th className="px-4 py-1.5 text-center text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] w-24">
+                          <th className="px-4 py-2 text-center text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] w-24">
                             {language === 'en' ? 'Action' : language === 'ar' ? 'إجراء' : 'Aksi'}
                           </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--color-border)]">
                         {filteredLogs.map(log => (
-                          <GateTableRow
+                          <TableRow
                             key={log.id}
                             log={log}
                             isSelected={selectedIds.includes(log.id)}
@@ -818,7 +838,7 @@ export default function GatePage() {
         {/* ── TAB: REKAP ── */}
         {activeTab === 'rekap' && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <div className="glass rounded-[1.5rem] overflow-hidden">
+            <div className="bg-surface border border-border rounded-[1.5rem] overflow-hidden">
               {/* === DESKTOP TOOLBAR (1 Baris Top, 1 Baris Bottom) === */}
               <div className="hidden sm:block border-b border-[var(--color-border)]">
                 {/* Baris 1: Mode + View Toggle + Date Navigation + Actions */}
@@ -828,7 +848,7 @@ export default function GatePage() {
                     <div className="flex gap-1 p-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)] shrink-0">
                       {[{ k: 'harian', l: tp('modeHarian') }, { k: 'mingguan', l: tp('modeMingguan') }, { k: 'bulanan', l: tp('modeBulanan') }].map(m => (
                         <button key={m.k} onClick={() => setRekapMode(m.k)}
-                          className={`h-7 px-3 rounded-md text-[10px] font-black transition-all whitespace-nowrap ${rekapMode === m.k ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
+                          className={`h-8 px-3.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap ${rekapMode === m.k ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
                           {m.l}
                         </button>
                       ))}
@@ -840,7 +860,7 @@ export default function GatePage() {
                     <div className="flex gap-1 p-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)] shrink-0">
                       {[{ k: 'log', l: tp('viewDetailLog') || 'Detail Log' }, { k: 'ringkasan', l: tp('viewRingkasan') || 'Ringkasan' }].map(v => (
                         <button key={v.k} onClick={() => setRekapView(v.k)}
-                          className={`h-7 px-3 rounded-md text-[10px] font-black transition-all ${rekapView === v.k ? 'bg-[var(--color-surface)] shadow-sm text-[var(--color-text)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
+                          className={`h-8 px-3.5 rounded-md text-xs font-semibold transition-all ${rekapView === v.k ? 'bg-[var(--color-surface)] shadow-sm text-[var(--color-text)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
                           {v.l}
                         </button>
                       ))}
@@ -849,12 +869,12 @@ export default function GatePage() {
 
                   {/* Navigasi tanggal di tengah */}
                   <div className="flex items-center gap-2">
-                    <button onClick={() => navRekap(-1)} className="w-7.5 h-7.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all active:scale-95">
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                    <button onClick={() => navRekap(-1)} className="w-8 h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all active:scale-95">
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                    <span className="text-[12.5px] font-black text-[var(--color-text)] min-w-[120px] text-center tracking-tight">{rekapLabel}</span>
-                    <button onClick={() => navRekap(1)} className="w-7.5 h-7.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all active:scale-95">
-                      <ChevronRight className="w-3.5 h-3.5" />
+                    <span className="text-sm font-bold text-[var(--color-text)] min-w-[120px] text-center tracking-tight">{rekapLabel}</span>
+                    <button onClick={() => navRekap(1)} className="w-8 h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all active:scale-95">
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -862,13 +882,13 @@ export default function GatePage() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button onClick={() => handleExportCSV('rekap')}
                       disabled={filteredRekapData.length === 0}
-                      className="h-7.5 w-7.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-emerald-600 hover:border-emerald-500/30 flex items-center justify-center transition-all bg-[var(--color-surface)] disabled:opacity-40 disabled:pointer-events-none" title="Export CSV">
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      className="h-8 w-8 rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-emerald-600 hover:border-emerald-500/30 flex items-center justify-center transition-all bg-[var(--color-surface)] disabled:opacity-40 disabled:pointer-events-none" title="Export CSV">
+                      <FileSpreadsheet className="w-4 h-4" />
                     </button>
                     <button onClick={handlePrint}
                       disabled={filteredRekapData.length === 0}
-                      className="h-7.5 w-7.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-red-500 hover:border-red-500/30 flex items-center justify-center transition-all bg-[var(--color-surface)] disabled:opacity-40 disabled:pointer-events-none" title="Export PDF / Cetak">
-                      <FileText className="w-3.5 h-3.5" />
+                      className="h-8 w-8 rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-red-500 hover:border-red-500/30 flex items-center justify-center transition-all bg-[var(--color-surface)] disabled:opacity-40 disabled:pointer-events-none" title="Export PDF / Cetak">
+                      <FileText className="w-4 h-4" />
                     </button>
                     <button onClick={async () => {
                       const res = await sendDailySummary(rekapData)
@@ -876,8 +896,8 @@ export default function GatePage() {
                       else addToast(t('toastErrorUnexpected') + ': ' + res.error, 'error')
                     }}
                       disabled={rekapData.length === 0}
-                      className="h-7.5 px-3 rounded-lg border border-indigo-500/30 bg-indigo-500/5 text-indigo-600 hover:bg-indigo-500 hover:text-white transition-all text-[9.5px] font-black flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none">
-                      <Send className="w-3 h-3" />
+                      className="h-8 px-3.5 rounded-lg border border-indigo-500/30 bg-indigo-500/5 text-indigo-600 hover:bg-indigo-500 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none">
+                      <Send className="w-3.5 h-3.5" />
                       <span>{tp('sendTelegram') || 'Telegram'}</span>
                     </button>
                   </div>
@@ -886,27 +906,27 @@ export default function GatePage() {
                 {/* Baris 2: Search + Role Filter Pills */}
                 <div className="flex items-center gap-3 px-3 py-2.5 bg-[var(--color-surface)]">
                   <div className="relative flex-1 min-w-[200px]">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--color-text-muted)] pointer-events-none" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)] pointer-events-none" />
                     <input value={searchRekap} onChange={e => setSearchRekap(e.target.value)}
                       placeholder={tp('placeholderSearch')}
-                      className="w-full h-8 pl-8 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[12px] font-bold focus:outline-none focus:border-[var(--color-primary)] transition-all" />
+                      className="w-full h-8.5 pl-9 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-medium focus:outline-none focus:border-[var(--color-primary)] transition-all" />
                     {searchRekap && (
-                      <button onClick={() => setSearchRekap('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
-                        <X className="w-3 h-3" />
+                      <button onClick={() => setSearchRekap('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide min-w-0 shrink-0">
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide min-w-0 shrink-0">
                     {[{ k: 'all', l: tp('presetFilterAll') }, ...VISITOR_TYPES.map(t => ({ k: t.key, l: TYPE_META[t.key]?.label || t.label }))].map(f => {
                       const count = f.k === 'all' ? rekapSummary.total : rekapSummary[f.k] || 0
                       return (
                         <button key={f.k} onClick={() => setFilterRekap(f.k)}
-                          className={`h-7 px-2.5 rounded-lg text-[9.5px] font-black flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${filterRekap === f.k
+                          className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${filterRekap === f.k
                             ? 'bg-[var(--color-primary)] text-white shadow-sm'
                             : 'border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
                           <span>{f.l}</span>
-                          <span className={`text-[8px] font-black px-1.5 py-0.5 rounded transition-all leading-none ${filterRekap === f.k
+                          <span className={`text-xs font-bold px-1.5 py-0.5 rounded transition-all leading-none ${filterRekap === f.k
                             ? 'bg-white/20 text-white'
                             : 'bg-[var(--color-border)] text-[var(--color-text-muted)]'}`}>
                             {tNum(count)}
@@ -916,7 +936,7 @@ export default function GatePage() {
                     })}
                   </div>
 
-                  <span className="text-[10px] font-bold text-[var(--color-text-muted)] ml-auto shrink-0 select-none">
+                  <span className="text-xs font-medium text-[var(--color-text-muted)] ml-auto shrink-0 select-none">
                     {rekapView === 'log'
                       ? `${tNum(filteredRekapData.length)} ${language === 'en' ? 'entries' : language === 'ar' ? 'سجلات' : 'entri'}`
                       : `${tNum(rekapRingkasan.length)} ${language === 'en' ? 'people' : language === 'ar' ? 'أشخاص' : 'orang'}`}
@@ -929,25 +949,25 @@ export default function GatePage() {
                 {/* Baris 1: Date Navigation + Telegram/Export Icons */}
                 <div className="flex items-center justify-between gap-3 px-3 pt-2.5 pb-2 border-b border-[var(--color-border)]/40 bg-[var(--color-surface-alt)]/10">
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => navRekap(-1)} className="w-8 h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                    <button onClick={() => navRekap(-1)} className="w-8.5 h-8.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                    <span className="text-[11.5px] font-black text-[var(--color-text)] min-w-[95px] text-center tracking-tight">{rekapLabel}</span>
-                    <button onClick={() => navRekap(1)} className="w-8 h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
-                      <ChevronRight className="w-3.5 h-3.5" />
+                    <span className="text-xs sm:text-sm font-bold text-[var(--color-text)] min-w-[95px] text-center tracking-tight">{rekapLabel}</span>
+                    <button onClick={() => navRekap(1)} className="w-8.5 h-8.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => handleExportCSV('rekap')}
                       disabled={filteredRekapData.length === 0}
-                      className="h-8 w-8 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] bg-[var(--color-surface)] flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Export CSV">
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      className="h-8.5 w-8.5 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] bg-[var(--color-surface)] flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Export CSV">
+                      <FileSpreadsheet className="w-4 h-4" />
                     </button>
                     <button onClick={handlePrint}
                       disabled={filteredRekapData.length === 0}
-                      className="h-8 w-8 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] bg-[var(--color-surface)] flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Export PDF">
-                      <FileText className="w-3.5 h-3.5" />
+                      className="h-8.5 w-8.5 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] bg-[var(--color-surface)] flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Export PDF">
+                      <FileText className="w-4 h-4" />
                     </button>
                     <button onClick={async () => {
                       const res = await sendDailySummary(rekapData)
@@ -955,8 +975,8 @@ export default function GatePage() {
                       else addToast(t('toastErrorUnexpected') + ': ' + res.error, 'error')
                     }}
                       disabled={rekapData.length === 0}
-                      className="h-8 w-8 rounded-xl border border-indigo-500/20 bg-indigo-500/5 text-indigo-600 flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Kirim ke Telegram">
-                      <Send className="w-3.5 h-3.5" />
+                      className="h-8.5 w-8.5 rounded-xl border border-indigo-500/20 bg-indigo-500/5 text-indigo-600 flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none" title="Kirim ke Telegram">
+                      <Send className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -967,7 +987,7 @@ export default function GatePage() {
                   <div className="flex gap-0.5 p-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)] w-full">
                     {[{ k: 'harian', l: tp('modeHarian') }, { k: 'mingguan', l: tp('modeMingguan') }, { k: 'bulanan', l: tp('modeBulanan') }].map(m => (
                       <button key={m.k} onClick={() => setRekapMode(m.k)}
-                        className={`h-6.5 flex-1 rounded-md text-[8.5px] font-black transition-all whitespace-nowrap ${rekapMode === m.k ? 'bg-[var(--color-primary)] text-white shadow-xs' : 'text-[var(--color-text-muted)]'}`}>
+                        className={`h-7.5 flex-1 rounded-md text-xs sm:text-xs font-semibold transition-all whitespace-nowrap ${rekapMode === m.k ? 'bg-[var(--color-primary)] text-white shadow-xs' : 'text-[var(--color-text-muted)]'}`}>
                         {m.l}
                       </button>
                     ))}
@@ -977,7 +997,7 @@ export default function GatePage() {
                   <div className="flex gap-0.5 p-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)] w-full">
                     {[{ k: 'log', l: tp('viewDetailLog') || 'Log' }, { k: 'ringkasan', l: tp('viewRingkasan') || 'Ringkas' }].map(v => (
                       <button key={v.k} onClick={() => setRekapView(v.k)}
-                        className={`h-6.5 flex-1 rounded-md text-[8.5px] font-black transition-all ${rekapView === v.k ? 'bg-[var(--color-surface)] shadow-xs text-[var(--color-text)]' : 'text-[var(--color-text-muted)]'}`}>
+                        className={`h-7.5 flex-1 rounded-md text-xs sm:text-xs font-semibold transition-all ${rekapView === v.k ? 'bg-[var(--color-surface)] shadow-xs text-[var(--color-text)]' : 'text-[var(--color-text-muted)]'}`}>
                         {v.l}
                       </button>
                     ))}
@@ -987,17 +1007,17 @@ export default function GatePage() {
                 {/* Baris 3: Search Bar */}
                 <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border)]/40">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--color-text-muted)] pointer-events-none" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)] pointer-events-none" />
                     <input value={searchRekap} onChange={e => setSearchRekap(e.target.value)}
                       placeholder={tp('placeholderSearch')}
-                      className="w-full h-8 pl-8 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-bold focus:outline-none focus:border-[var(--color-primary)] transition-all" />
+                      className="w-full h-9.5 pl-9 pr-7 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-medium focus:outline-none focus:border-[var(--color-primary)] transition-all" />
                     {searchRekap && (
-                      <button onClick={() => setSearchRekap('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">
-                        <X className="w-3 h-3" />
+                      <button onClick={() => setSearchRekap('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
-                  <span className="text-[9.5px] font-black text-[var(--color-text-muted)] shrink-0 select-none bg-[var(--color-surface-alt)] border border-[var(--color-border)] px-2 py-1.5 rounded-lg">
+                  <span className="text-xs font-bold text-[var(--color-text-muted)] shrink-0 select-none bg-[var(--color-surface-alt)] border border-[var(--color-border)] px-2.5 py-1.5 rounded-lg">
                     {rekapView === 'log'
                       ? `${tNum(filteredRekapData.length)} entri`
                       : `${tNum(rekapRingkasan.length)} orang`}
@@ -1005,16 +1025,16 @@ export default function GatePage() {
                 </div>
 
                 {/* Baris 4: Role filter pills (grid 5 columns) */}
-                <div className="grid grid-cols-5 gap-1 px-3 py-2 bg-[var(--color-surface)]">
+                <div className="grid grid-cols-5 gap-1.5 px-3 py-2 bg-[var(--color-surface)]">
                   {[{ k: 'all', l: tp('presetFilterAll') }, ...VISITOR_TYPES.map(t => ({ k: t.key, l: TYPE_META[t.key]?.label || t.label }))].map(f => {
                     const count = f.k === 'all' ? rekapSummary.total : rekapSummary[f.k] || 0
                     return (
                       <button key={f.k} onClick={() => setFilterRekap(f.k)}
-                        className={`h-7.5 rounded-lg text-[8.5px] font-black flex flex-col items-center justify-center transition-all ${filterRekap === f.k
+                        className={`h-8 rounded-lg text-xs sm:text-xs font-semibold flex flex-col items-center justify-center transition-all ${filterRekap === f.k
                           ? 'bg-[var(--color-primary)] text-white shadow-xs'
                           : 'border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)]'}`}>
-                        <span className="leading-none scale-90">{f.l}</span>
-                        <span className={`text-[7px] font-black px-1.5 mt-0.5 rounded leading-none ${filterRekap === f.k
+                        <span className="leading-none">{f.l}</span>
+                        <span className={`text-xs font-bold px-1.5 mt-0.5 rounded leading-none ${filterRekap === f.k
                           ? 'bg-white/20 text-white'
                           : 'bg-[var(--color-border)] text-[var(--color-text-muted)]'}`}>
                           {tNum(count)}
@@ -1039,7 +1059,7 @@ export default function GatePage() {
                         description={rekapData.length === 0 ? (language === 'en' ? 'No activities recorded for this period.' : language === 'ar' ? 'لم يتم تسجيل أي أنشطة لهذه الفترة.' : 'Tidak ada aktivitas tercatat pada periode ini.') : (language === 'en' ? 'No results matched your search or filters.' : language === 'ar' ? 'لم تتطابق أي نتائج مع الفلاتر أو البحث.' : 'Tidak ada hasil yang cocok dengan filter atau pencarian Anda.')}
                         action={(filterRekap !== 'all' || searchRekap) && (
                           <button onClick={() => { setFilterRekap('all'); setSearchRekap('') }}
-                            className="h-8 px-4 rounded-xl border border-[var(--color-border)] text-[10px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
+                            className="h-8 px-4 rounded-xl border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
                             {language === 'en' ? 'Reset Filters' : language === 'ar' ? 'إعادة ضبط الفلاتر' : 'Reset Filter'}
                           </button>
                         )}
@@ -1062,7 +1082,7 @@ export default function GatePage() {
                                   language === 'en' ? 'Duration' : language === 'ar' ? 'المدة' : 'Durasi',
                                   language === 'en' ? 'Vehicle' : language === 'ar' ? 'المركبة' : 'Kendaraan'
                                 ].map(h => (
-                                  <th key={h} className="px-3 py-2.5 text-left text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] border-b border-[var(--color-border)] whitespace-nowrap">{h}</th>
+                                  <th key={h} className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border)] whitespace-nowrap">{h}</th>
                                 ))}
                               </tr>
                             </thead>
@@ -1072,18 +1092,18 @@ export default function GatePage() {
                                 const isG = log.visitor_type !== 'tamu'
                                 const dur = durasi(log.check_in, log.check_out, language)
                                 return (
-                                  <tr key={log.id} className="border-b border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]/40 transition-colors cursor-pointer"
+                                  <tr key={log.id} className="border-b border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]/50 transition-colors cursor-pointer"
                                     onClick={() => setEditLog(log)}>
-                                    <td className="px-3 py-2.5 text-[11px] text-[var(--color-text-muted)]">{i + 1}</td>
-                                    <td className="px-3 py-2.5 text-[12px] font-black text-[var(--color-text)]">{log.visitor_name}</td>
-                                    <td className="px-3 py-2.5"><span className={`text-[9px] font-black px-2 py-0.5 rounded-md ${meta.bg} ${meta.color}`}>{meta.label}</span></td>
-                                    <td className="px-3 py-2.5 text-[11px] text-[var(--color-text-muted)]">{log.visitor_nip || '-'}</td>
-                                    <td className="px-3 py-2.5 text-[11px] text-[var(--color-text)]">{translatePurpose(log.purpose, language)}</td>
-                                    <td className="px-3 py-2.5 text-[11px] font-bold text-red-500">{isG ? fmtTime(log.check_in) : '-'}</td>
-                                    <td className="px-3 py-2.5 text-[11px] font-bold text-emerald-600">{isG ? fmtTime(log.check_out) : fmtTime(log.check_in)}</td>
-                                    <td className="px-3 py-2.5 text-[11px] font-bold text-red-500">{!isG ? fmtTime(log.check_out) : '-'}</td>
-                                    <td className="px-3 py-2.5 text-[11px] text-[var(--color-text-muted)] font-bold">{dur || '-'}</td>
-                                    <td className="px-3 py-2.5 text-[11px] text-[var(--color-text-muted)]">{log.vehicle_plate || '-'}</td>
+                                    <td className="px-4 py-2 text-xs text-[var(--color-text-muted)]">{i + 1}</td>
+                                    <td className="px-4 py-2 text-sm font-bold text-[var(--color-text)]">{log.visitor_name}</td>
+                                    <td className="px-4 py-2"><span className={`text-xs font-bold px-2 py-0.5 rounded-md ${meta.bg} ${meta.color}`}>{meta.label}</span></td>
+                                    <td className="px-4 py-2 text-xs text-[var(--color-text-muted)]">{log.visitor_nip || '-'}</td>
+                                    <td className="px-4 py-2 text-xs text-[var(--color-text)]">{translatePurpose(log.purpose, language)}</td>
+                                    <td className="px-4 py-2 text-xs font-bold text-red-500">{isG ? fmtTime(log.check_in) : '-'}</td>
+                                    <td className="px-4 py-2 text-xs font-bold text-emerald-600">{isG ? fmtTime(log.check_out) : fmtTime(log.check_in)}</td>
+                                    <td className="px-4 py-2 text-xs font-bold text-red-500">{!isG ? fmtTime(log.check_out) : '-'}</td>
+                                    <td className="px-4 py-2 text-xs text-[var(--color-text-muted)] font-bold">{dur || '-'}</td>
+                                    <td className="px-4 py-2 text-xs text-[var(--color-text-muted)]">{log.vehicle_plate || '-'}</td>
                                   </tr>
                                 )
                               })}
@@ -1107,7 +1127,7 @@ export default function GatePage() {
 
                             return (
                               <div key={log.id}
-                                className="p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl flex items-center gap-3 shadow-xs">
+                                className="p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl flex items-center gap-3 shadow-xs">
 
                                 {/* Left: Icon circle */}
                                 <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${meta.bg}`}>
@@ -1117,14 +1137,14 @@ export default function GatePage() {
                                 {/* Middle: Text and details */}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <h4 className="text-[12.5px] font-bold text-[var(--color-text)] truncate leading-none">
+                                    <h4 className="text-sm font-bold text-[var(--color-text)] truncate leading-none">
                                       {log.visitor_name}
                                     </h4>
-                                    <span className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded ${meta.bg} ${meta.color} leading-none`}>
+                                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${meta.bg} ${meta.color} leading-none`}>
                                       {meta.label}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5 leading-tight truncate">
+                                  <p className="text-xs text-[var(--color-text-muted)] mt-1.5 leading-tight truncate">
                                     <span className="font-semibold text-[var(--color-text)]">{translatePurpose(log.purpose, language)}</span>
                                     <span className="mx-1.5 opacity-60">·</span>
                                     <span className="font-medium tabular-nums">{timeLabel}</span>
@@ -1139,8 +1159,8 @@ export default function GatePage() {
 
                                 {/* Right: Circle Edit Button */}
                                 <button onClick={() => setEditLog(log)}
-                                  className="h-8 w-8 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/30 flex items-center justify-center transition-colors shrink-0">
-                                  <Edit2 className="w-3.5 h-3.5" />
+                                  className="h-8.5 w-8.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/30 flex items-center justify-center transition-colors shrink-0">
+                                  <Edit2 className="w-4 h-4" />
                                 </button>
                               </div>
                             )
@@ -1171,10 +1191,10 @@ export default function GatePage() {
                             <thead>
                               <tr style={{ backgroundColor: 'var(--color-surface-alt)' }}>
                                 {['#', 'Nama', 'Jenis', 'Jml Keluar', 'Total Durasi Keluar', 'Rata-rata', 'Belum Kembali', 'Keperluan'].map(h => (
-                                  <th key={h} className="px-3 py-2.5 text-left text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] border-b border-[var(--color-border)] whitespace-nowrap">{h}</th>
+                                  <th key={h} className="px-4 py-2 text-start text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] border-b border-[var(--color-border)] whitespace-nowrap">{h}</th>
                                 ))}
-                                <th className="px-3 py-2.5 border-b border-[var(--color-border)]">
-                                  <span className="text-[8px] text-[var(--color-text-muted)]/50 font-bold normal-case tracking-normal">klik baris → detail log</span>
+                                <th className="px-4 py-2 border-b border-[var(--color-border)] text-end">
+                                  <span className="text-xs text-[var(--color-text-muted)] font-medium normal-case tracking-normal">klik baris → detail log</span>
                                 </th>
                               </tr>
                             </thead>
@@ -1195,40 +1215,40 @@ export default function GatePage() {
                                 return (
                                   <tr key={r.id}
                                     onClick={() => { setRekapView('log'); setSearchRekap(r.name) }}
-                                    className="border-b border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]/60 transition-colors cursor-pointer group"
+                                    className="border-b border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]/50 transition-colors cursor-pointer group"
                                     title={`Klik untuk lihat detail log ${r.name}`}>
-                                    <td className="px-3 py-3 text-[11px] text-[var(--color-text-muted)]">{i + 1}</td>
-                                    <td className="px-3 py-3">
-                                      <p className="text-[12px] font-black text-[var(--color-text)] group-hover:text-[var(--color-primary)] transition-colors">{r.name}</p>
-                                      {r.nip !== '-' && <p className="text-[9px] text-[var(--color-text-muted)]">{r.nip}</p>}
+                                    <td className="px-4 py-2.5 text-xs text-[var(--color-text-muted)]">{i + 1}</td>
+                                    <td className="px-4 py-2.5">
+                                      <p className="text-sm font-bold text-[var(--color-text)] group-hover:text-[var(--color-primary)] transition-colors">{r.name}</p>
+                                      {r.nip !== '-' && <p className="text-xs text-[var(--color-text-muted)]">{r.nip}</p>}
                                     </td>
-                                    <td className="px-3 py-3">
-                                      <span className={`text-[9px] font-black px-2 py-0.5 rounded-md ${meta.bg} ${meta.color}`}>{meta.label}</span>
+                                    <td className="px-4 py-2.5">
+                                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${meta.bg} ${meta.color}`}>{meta.label}</span>
                                     </td>
-                                    <td className="px-3 py-3 text-[13px] font-black text-[var(--color-text)] tabular-nums">{r.count}×</td>
-                                    <td className="px-3 py-3">
+                                    <td className="px-4 py-2.5 text-sm font-bold text-[var(--color-text)] tabular-nums">{r.count}×</td>
+                                    <td className="px-4 py-2.5">
                                       {isInternal ? (
                                         <div className="flex items-center gap-2">
-                                          <span className={`text-[12px] font-black tabular-nums ${r.totalMs > 0 ? 'text-red-500' : 'text-[var(--color-text-muted)]'}`}>{totalStr}</span>
+                                          <span className={`text-xs font-bold tabular-nums ${r.totalMs > 0 ? 'text-red-500' : 'text-[var(--color-text-muted)]'}`}>{totalStr}</span>
                                           {barPct > 0 && (
                                             <div className="flex-1 max-w-[60px] h-1.5 rounded-full bg-[var(--color-surface-alt)]">
                                               <div className="h-1.5 rounded-full bg-red-400" style={{ width: `${barPct}%` }} />
                                             </div>
                                           )}
                                         </div>
-                                      ) : <span className="text-[11px] text-[var(--color-text-muted)]">-</span>}
+                                      ) : <span className="text-xs text-[var(--color-text-muted)]">-</span>}
                                     </td>
-                                    <td className="px-3 py-3 text-[11px] font-bold text-[var(--color-text-muted)] tabular-nums">{isInternal ? avgStr : '-'}</td>
-                                    <td className="px-3 py-3">
+                                    <td className="px-4 py-2.5 text-xs font-medium text-[var(--color-text-muted)] tabular-nums">{isInternal ? avgStr : '-'}</td>
+                                    <td className="px-4 py-2.5">
                                       {r.belumKembali > 0
-                                        ? <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600">{r.belumKembali}×</span>
-                                        : <span className="text-[10px] text-[var(--color-text-muted)] opacity-40">-</span>}
+                                        ? <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600">{r.belumKembali}×</span>
+                                        : <span className="text-xs text-[var(--color-text-muted)] opacity-40">-</span>}
                                     </td>
-                                    <td className="px-3 py-3 text-[10px] text-[var(--color-text-muted)] max-w-[180px]">
+                                    <td className="px-4 py-2.5 text-xs text-[var(--color-text-muted)] max-w-[180px]">
                                       <p className="truncate">{r.purposes.slice(0, 3).map(p => translatePurpose(p, language)).join(', ')}{r.purposes.length > 3 ? ` +${r.purposes.length - 3}` : ''}</p>
                                     </td>
-                                    <td className="px-3 py-3">
-                                      <span className="text-[9px] text-[var(--color-primary)]/50 font-black opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Detail →</span>
+                                    <td className="px-4 py-2.5 text-end">
+                                      <span className="text-xs text-[var(--color-primary)] font-semibold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Detail →</span>
                                     </td>
                                   </tr>
                                 )
@@ -1254,7 +1274,7 @@ export default function GatePage() {
 
                             return (
                               <div key={i}
-                                className="p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl flex items-center gap-3 shadow-xs">
+                                className="p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl flex items-center gap-3 shadow-xs">
 
                                 {/* Left: Icon circle */}
                                 <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${meta.bg}`}>
@@ -1264,14 +1284,14 @@ export default function GatePage() {
                                 {/* Middle: Text and details */}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <h4 className="text-[12.5px] font-bold text-[var(--color-text)] truncate leading-none">
+                                    <h4 className="text-sm font-bold text-[var(--color-text)] truncate leading-none">
                                       {r.name}
                                     </h4>
-                                    <span className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded ${meta.bg} ${meta.color} leading-none`}>
+                                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${meta.bg} ${meta.color} leading-none`}>
                                       {meta.label}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-[var(--color-text-muted)] mt-1.5 leading-tight truncate font-medium">
+                                  <p className="text-xs text-[var(--color-text-muted)] mt-1.5 leading-tight truncate font-medium">
                                     <span>Keluar: <span className="font-bold text-[var(--color-text)]">{r.count}×</span></span>
                                     {isInternal && (
                                       <>
@@ -1282,7 +1302,7 @@ export default function GatePage() {
                                     {r.belumKembali > 0 && (
                                       <>
                                         <span className="mx-1.5 opacity-60">·</span>
-                                        <span className="font-bold text-amber-600 bg-amber-500/10 px-1 py-0.2 rounded text-[9px] uppercase">
+                                        <span className="font-bold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded text-xs uppercase">
                                           {r.belumKembali}× Aktif
                                         </span>
                                       </>
@@ -1292,7 +1312,7 @@ export default function GatePage() {
 
                                 {/* Right: Circle Navigation Button */}
                                 <button onClick={() => { setRekapView('log'); setSearchRekap(r.name) }}
-                                  className="h-8 w-8 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/30 flex items-center justify-center transition-colors shrink-0">
+                                  className="h-8.5 w-8.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/30 flex items-center justify-center transition-colors shrink-0">
                                   <ChevronRight className="w-4 h-4" />
                                 </button>
                               </div>
@@ -1310,12 +1330,12 @@ export default function GatePage() {
         {/* ── TAB: IZIN SANTRI ── */}
         {activeTab === 'izin' && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <div className="glass rounded-[1.5rem] p-5">
+            <div className="bg-surface border border-border rounded-[1.5rem] p-5">
               <div className="flex items-center gap-2 mb-4">
                 <ClipboardList className="w-4 h-4 text-[var(--color-primary)]" />
-                <h3 className="text-[13px] font-black text-[var(--color-text)]">Rekoncile Izin Santri</h3>
+                <h3 className="text-sm font-bold text-[var(--color-text)]">Rekoncile Izin Santri</h3>
               </div>
-              <GateReconcilePanel
+              <ReconcilePanel
                 onConfirmDeparture={handleConfirmDeparture}
                 onConfirmReturn={handleConfirmReturn}
                 loading={reconcileLoading}
@@ -1328,14 +1348,14 @@ export default function GatePage() {
 
       {/* Overtime alert banner */}
       {dailySummary.overTimeList.length > 0 && !dismissedOvertime && (
-        <div className={`fixed bottom-24 sm:bottom-6 z-[100] w-auto max-w-[calc(100vw-2rem)] sm:w-72 bg-red-600/95 backdrop-blur-md rounded-2xl shadow-2xl p-4 border border-red-400/20 animate-in duration-500 ${dir === 'rtl'
+        <div className={`fixed bottom-24 sm:bottom-6 z-[100] w-auto max-w-[calc(100vw-2rem)] sm:w-72 bg-red-600/95 rounded-2xl shadow-xl p-4 border border-red-400/20 animate-in duration-500 ${dir === 'rtl'
           ? 'left-4 sm:left-6 right-auto slide-in-from-left-8'
           : 'right-4 sm:right-6 left-auto slide-in-from-right-8'
           }`}>
           <div className="flex items-center gap-2 mb-3">
             <Bell className="text-white animate-bounce w-4 h-4" />
-            <p className="text-[12px] font-black text-white">{tp('alertTitle')}</p>
-            <span className="ms-auto text-[10px] font-black bg-white/20 text-white px-2 py-0.5 rounded-full">{dailySummary.overTimeList.length}</span>
+            <p className="text-xs font-bold text-white">{tp('alertTitle')}</p>
+            <span className="ms-auto text-xs font-bold bg-white/20 text-white px-2 py-0.5 rounded-full">{dailySummary.overTimeList.length}</span>
             <button
               onClick={() => setDismissedOvertime(true)}
               className="w-6 h-6 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all shrink-0"
@@ -1352,19 +1372,19 @@ export default function GatePage() {
                 : (language === 'en' ? `${m}m` : language === 'ar' ? `${m}د` : `${m}m`)
               return (
                 <div key={l.id} className="flex items-center justify-between gap-2 bg-white/15 rounded-xl px-3 py-2">
-                  <p className="text-[11px] font-black text-white truncate">{l.visitor_name}</p>
-                  <span className="text-[10px] font-black text-white/80 shrink-0 tabular-nums">{labelTime}</span>
+                  <p className="text-xs font-bold text-white truncate">{l.visitor_name}</p>
+                  <span className="text-xs font-bold text-white/80 shrink-0 tabular-nums">{labelTime}</span>
                 </div>
               )
             })}
           </div>
-          <p className="text-[9px] text-white/60 font-bold text-center mt-3">{tp('alertDismiss')}</p>
+          <p className="text-xs text-white/60 font-bold text-center mt-3">{tp('alertDismiss')}</p>
         </div>
       )}
 
       {/* Modals */}
       {confirmModal && (
-        <ConfirmTimeModal
+        <ConfirmTime
           log={confirmModal.log}
           action={confirmModal.action}
           onConfirm={handleConfirmTime}
@@ -1372,7 +1392,7 @@ export default function GatePage() {
         />
       )}
       {editLog && (
-        <EditLogModal
+        <EditLog
           log={editLog}
           onSave={handleSaveEdit}
           onDelete={handleDeleteLog}
@@ -1393,7 +1413,7 @@ export default function GatePage() {
         />
       )}
       {showPrintModal && (
-        <PrintOptionsModal
+        <PrintOptions
           isOpen={showPrintModal}
           onClose={() => setShowPrintModal(false)}
           activeTab={activeTab}
@@ -1403,31 +1423,31 @@ export default function GatePage() {
         />
       )}
 
-      {showBulkCheckoutModal && (
-        <BulkCheckoutModal
+      {showBulkCheckout && (
+        <BulkCheckout
           logs={todayLogs.filter(l => selectedIds.includes(l.id))}
-          onConfirm={(reason) => { setShowBulkCheckoutModal(false); handleBulkCheckout(reason) }}
-          onCancel={() => setShowBulkCheckoutModal(false)}
+          onConfirm={(reason) => { setShowBulkCheckout(false); handleBulkCheckout(reason) }}
+          onCancel={() => setShowBulkCheckout(false)}
         />
       )}
-      {showBulkDeleteModal && (
-        <BulkDeleteModal
+      {showBulkDelete && (
+        <BulkDelete
           logs={todayLogs.filter(l => selectedIds.includes(l.id))}
-          onConfirm={() => { setShowBulkDeleteModal(false); handleBulkDelete() }}
-          onCancel={() => setShowBulkDeleteModal(false)}
+          onConfirm={() => { setShowBulkDelete(false); handleBulkDelete() }}
+          onCancel={() => setShowBulkDelete(false)}
         />
       )}
 
-      <BulkActionsBar
+      <ActionBar
         selectedCount={selectedIds.length}
         onClear={() => { setSelectedIds([]); setSelectionMode(false); setBulkDeleteConfirm(false) }}
         title={tp('bulkTitle') || 'Entri Terpilih'}
         subtitle={tp('bulkAction') || 'Aksi Massal'}
       >
         <button
-          onClick={() => setShowBulkCheckoutModal(true)}
+          onClick={() => setShowBulkCheckout(true)}
           disabled={submitting}
-          className="h-10 sm:h-9 px-3 sm:px-4 rounded-xl bg-indigo-500 text-white hover:bg-indigo-600 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest whitespace-nowrap shadow-lg shadow-indigo-500/20 disabled:opacity-50 justify-center"
+          className="h-10 sm:h-9 px-3 sm:px-4 rounded-xl bg-indigo-500 text-white hover:bg-indigo-600 transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap shadow-lg disabled:opacity-50 justify-center"
         >
           {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
           <span className="hidden xs:inline">{tp('bulkCheckout') || 'Check-out Massal'}</span>
@@ -1435,15 +1455,15 @@ export default function GatePage() {
         </button>
 
         <button
-          onClick={() => setShowBulkDeleteModal(true)}
+          onClick={() => setShowBulkDelete(true)}
           disabled={submitting}
-          className="h-10 sm:h-9 px-3 sm:px-4 rounded-xl transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest disabled:opacity-50 justify-center bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white"
+          className="h-10 sm:h-9 px-3 sm:px-4 rounded-xl transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-wide disabled:opacity-50 justify-center bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-white"
           title={tp('bulkDelete') || 'Hapus'}
         >
           <Trash2 className="w-3.5 h-3.5" />
           <span className="inline">{tp('bulkDelete') || 'Hapus'}</span>
         </button>
-      </BulkActionsBar>
+      </ActionBar>
     </DashboardLayout>
   )
 }

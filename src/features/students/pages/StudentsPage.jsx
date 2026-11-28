@@ -2,106 +2,20 @@ import React from 'react'
 import { useState, useRef, useEffect, useCallback, memo, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { createRoot } from 'react-dom/client'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-    faArrowRightArrowLeft,
-    faTimes,
-    faLink,
-    faCheck,
-    faRocket,
-    faLightbulb,
-    faRotateLeft,
-    faXmark,
-    faUserTie,
-    faInfoCircle,
-    faSquareCheck,
-    faTable,
-    faThumbtack,
-    faPlus,
-    faSearch,
-    faEdit,
-    faTrash,
-    faMars,
-    faVenus,
-    faDownload,
-    faPen,
-    faShieldHalved,
-    faPenNib,
-    faPaperPlane,
-    faUpload,
-    faUsers,
-    faTrophy,
-    faSpinner,
-    faHistory,
-    faQrcode,
-    faIdCard,
-    faArrowTrendUp,
-    faArrowTrendDown,
-    faCheckCircle,
-    faGraduationCap,
-    faCamera,
-    faChevronLeft,
-    faChevronRight,
-    faAnglesLeft,
-    faAnglesRight,
-    faTriangleExclamation,
-    faPrint,
-    faSliders,
-    faTableList,
-    faSchool,
-    faBullhorn,
-    faArchive,
-    faBoxArchive,
-    faCrown,
-    faCheckDouble,
-    faFileLines,
-    faImage,
-    faBolt,
-    faTags,
-    faEye,
-    faLayerGroup,
-    faEyeSlash,
-    faCircleExclamation,
-    faKeyboard,
-    faCircleInfo,
-    faArrowRight,
-    faArrowLeft,
-    faSync,
-    faRotate,
-    faArrowUpFromBracket,
-    faFileImport,
-    faFileExport,
-    faClipboardList,
-    faSortAlphaDown,
-    faArrowUp91,
-    faDoorOpen,
-    faLevelDownAlt,
-    faChartPie,
-    faClockRotateLeft
-} from '@fortawesome/free-solid-svg-icons'
-import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
+import { Camera, FileInput, FileOutput, Link as LinkIcon, Pencil, RefreshCw, TrendingUp, TrendingDown, CheckCheck, Archive, ArrowDownAZ, ArrowUpNarrowWide, Briefcase, ChartPie, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Crown, DoorOpen, Download, Eye, EyeOff, FileText, GraduationCap, Image, Info, Keyboard, LoaderCircle, PenTool, Plus, Printer, Rocket, RotateCcw, School, Search, Send, ShieldHalf, SlidersHorizontal, SquareCheck, Table, TableProperties, Tags, Trash2, TriangleAlert, Trophy, Users, X, Zap } from 'lucide-react'
 import { LIST_KAMAR } from '@utils/reports/raportConstants'
 
 import DashboardLayout from '@core/layouts/DashboardLayout'
-import {
-    Breadcrumb,
-    PageHeader,
-    Modal,
-    RichSelect,
-    StatsCarousel,
-    StatCard,
-    EmptyState,
-    Pagination
-} from '@shared/components'
+import { Breadcrumb, PageHeader, Modal, RichSelect, Button, EmptyState, Pagination, MarsIcon, VenusIcon, WhatsAppIcon, ShortcutsModal } from '@shared/components'
+import { usePageShortcuts } from '@shared/hooks/usePageShortcuts'
 import { useToast, useFlag, useLanguage } from '@context'
-import { supabase } from '@lib/supabase'
-import mbsLogo from '@assets/images/logos/logo-mbs.png'
-import { SortOptions, RiskThreshold, AvailableTags, getTagColor, calculateCompleteness, maskInfo, formatRelativeDate } from '@features/students/utils/studentsConstants'
-import { useStudentsImportExport } from '@features/students/hooks/useStudentsImportExport'
-import { generateStudentPDF as _generateStudentPDF, handlePrintThermal as _handlePrintThermal, handleSavePNG as _handleSavePNG } from '@features/students/utils/studentPdfUtils'
-import { useStudentsCore } from '@features/students/hooks/useStudentsCore'
-import StudentClassHistoryModal from '@features/students/components/StudentClassHistoryModal'
+
+
+import { SortOptions, RiskThreshold, AvailableTags, getTagColor, calculateCompleteness, maskInfo } from '@features/students/utils/studentsConstants'
+import { useImportExport } from '@features/students/hooks/useImportExport'
+import { generateStudentPDF as _generateStudentPDF, handlePrintThermal as _handlePrintThermal, handleSavePNG as _handleSavePNG } from '@features/students/utils/pdfUtils'
+import { useCore } from '@features/students/hooks/useCore'
+import ClassHistory from '@features/students/components/ClassHistory'
 import { MobileListSkeleton, MobileCardSkeleton } from '@shared/components/Skeleton'
 
 // NOTE(perf): library import/export di-load on-demand via dynamic import
@@ -113,47 +27,39 @@ import { MobileListSkeleton, MobileCardSkeleton } from '@shared/components/Skele
 //   <nav className="fixed bottom-0 z-[80] ...">
 // Ini mencegah backdrop modal mencover bottom nav sehingga tap nav tetap berfungsi.
 
-import StudentArchiveModal from '@features/students/components/StudentArchiveModal'
-import StudentBulkPhotoModal from '@features/students/components/StudentBulkPhotoModal'
-import StudentResetPointsModal from '@features/students/components/StudentResetPointsModal'
-import StudentGSheetsModal from '@features/students/components/StudentGSheetsModal'
-import StudentFormModal from '@features/students/components/StudentFormModal'
-import StudentInlineAddRow from '@features/students/components/StudentInlineAddRow'
+import { buildImportConfig, buildExportConfig } from '@features/students/components/importExportConfig'
+import BulkPhoto from '@features/students/components/BulkPhoto'
+import ResetPoints from '@features/students/components/ResetPoints'
+import GSheetsModal from '@features/students/components/GSheetsModal'
+import FormModal from '@features/students/components/FormModal'
+import InlineAdd from '@features/students/components/InlineAdd'
 import { StudentRow, StudentMobileCard, StudentMobileListRow, StudentSkeletonRow, StudentSkeletonCard } from '@features/students/components/StudentRow'
+import { Kbd } from '@shared/components/ShortcutsModal'
 
 const LazyQRCodeCanvas = React.lazy(() =>
     import('qrcode.react').then((m) => ({ default: m.QRCodeCanvas }))
 )
 
-const LazyStudentAccessCardModal = React.lazy(() =>
-    import('@features/students/components/StudentAccessCardModal')
+const LazyAccessCard = React.lazy(() =>
+    import('@features/students/components/AccessCard')
 )
-const LazyStudentProfileModal = React.lazy(() =>
-    import('@features/students/components/StudentProfileModal')
+const LazyProfileModal = React.lazy(() =>
+    import('@features/students/components/ProfileModal')
 )
-const LazyStudentExportModal = React.lazy(() =>
-    import('@features/students/components/StudentExportModal')
+const LazyExportModal = React.lazy(() =>
+    import('@shared/components/import-export/ExportDataModal')
 )
-const LazyStudentImportModal = React.lazy(() =>
-    import('@features/students/components/StudentImportModal')
+const LazyImportModal = React.lazy(() =>
+    import('@shared/components/import-export/ImportDataModal')
 )
-const LazyStudentTagModal = React.lazy(() =>
-    import('@features/students/components/StudentTagModal')
+const LazyTagModal = React.lazy(() =>
+    import('@features/students/components/TagModal')
 )
 
 
 
 
 
-function getPortalContainer(id) {
-    let el = document.getElementById(id);
-    if (!el) {
-        el = document.createElement('div');
-        el.id = id;
-        document.body.appendChild(el);
-    }
-    return el;
-}
 // ── Isolated Search Input ────────────────────────────────────────────────────
 // State ketikan HARUS di komponen terpisah supaya keystroke tidak
 // re-render seluruh StudentsPage (3000+ baris)
@@ -161,23 +67,27 @@ const DebouncedSearchInput = memo(({ searchQuery, onSearch, inputRef, isLoading 
     const [value, setValue] = useState(searchQuery)
 
     // Debounce: propagate ke parent setelah 350ms berhenti mengetik
+    // (onSearch = setSearchQuery dari parent — stabil)
     useEffect(() => {
         const t = setTimeout(() => onSearch(value), 350)
         return () => clearTimeout(t)
-    }, [value])
+    }, [value, onSearch])
 
-    // Sync saat di-clear dari luar (resetAllFilters, klik chip ×)
-    useEffect(() => {
+    // Sync saat di-clear dari luar (resetAllFilters, klik chip ×) —
+    // pattern "adjust state saat prop berubah" (render-phase, bukan effect)
+    const [prevQuery, setPrevQuery] = useState(searchQuery)
+    if (searchQuery !== prevQuery) {
+        setPrevQuery(searchQuery)
         if (searchQuery === '' && value !== '') setValue('')
-    }, [searchQuery])
+    }
 
     return (
         <div className="relative group">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--color-text-muted)] text-sm group-focus-within:text-[var(--color-primary)] transition-colors">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--color-text-muted)] text-sm group-focus-within:text-[var(--color-primary)] transition-colors">
                 {isLoading ? (
-                    <FontAwesomeIcon icon={faSpinner} className="animate-spin text-xs text-[var(--color-primary)]" />
+                    <LoaderCircle className="w-4 h-4 animate-spin text-[var(--color-primary)]" />
                 ) : (
-                    <FontAwesomeIcon icon={faSearch} />
+                    <Search className="w-4 h-4" />
                 )}
             </div>
             <input
@@ -185,8 +95,8 @@ const DebouncedSearchInput = memo(({ searchQuery, onSearch, inputRef, isLoading 
                 type="text"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder="Cari nama, NISN..."
-                className="input-field pl-10 w-full h-9 text-xs sm:text-sm bg-[var(--color-surface-alt)]/50 border-[var(--color-border)] focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10 transition-all rounded-xl font-bold placeholder:font-normal placeholder:opacity-40"
+                placeholder="Cari ..."
+                className="w-full h-9 pl-9 pr-3 rounded-lg border border-border bg-surface text-sm outline-none focus:border-primary transition-all placeholder:text-text-muted"
             />
         </div>
     )
@@ -222,10 +132,10 @@ const SelectedStudentsCarousel = memo(({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
-                <label className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest flex items-center gap-2">
-                    <FontAwesomeIcon icon={faUsers} className="opacity-40" /> Siswa Terpilih
+                <label className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide flex items-center gap-2">
+                    <Users className="w-4 h-4 opacity-40" /> Siswa Terpilih
                 </label>
-                <span className="text-[10px] font-black text-[var(--color-primary)] bg-[var(--color-primary)]/10 px-2 py-0.5 rounded-full">{selectedStudents.length} Orang</span>
+                <span className="text-xs font-bold text-[var(--color-primary)] bg-[var(--color-primary)]/10 px-2 py-0.5 rounded-full">{selectedStudents.length} Orang</span>
             </div>
             <div
                 ref={scrollRef}
@@ -237,7 +147,7 @@ const SelectedStudentsCarousel = memo(({
 
                     // Default styles
                     let statusColor = 'border-[var(--color-border)] bg-[var(--color-surface)]';
-                    let icon = faUserTie;
+                    let icon = Briefcase;
                     let iconColor = 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]';
 
                     // Promote specific logic
@@ -247,19 +157,21 @@ const SelectedStudentsCarousel = memo(({
                         const targetLevel = targetClass ? (parseInt(targetClass.name) || 0) : 0;
 
                         if (targetLevel < originLevel) {
-                            statusColor = 'bg-red-50 border-red-200';
-                            icon = faTriangleExclamation;
-                            iconColor = 'bg-red-500 text-white shadow-lg shadow-red-500/20';
+                            statusColor = 'bg-danger/10 border-danger/20';
+                            icon = TriangleAlert;
+                            iconColor = 'bg-danger text-white shadow-sm';
                         } else if (targetLevel === originLevel) {
-                            statusColor = 'bg-amber-50 border-amber-200';
-                            icon = faRotateLeft;
-                            iconColor = 'bg-amber-500 text-white shadow-lg shadow-amber-500/20';
+                            statusColor = 'bg-warning/10 border-warning/20';
+                            icon = RotateCcw;
+                            iconColor = 'bg-warning text-white shadow-sm';
                         } else if (targetLevel > originLevel) {
-                            statusColor = 'bg-indigo-50 border-indigo-200';
-                            icon = faRocket;
-                            iconColor = 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20';
+                            statusColor = 'bg-primary/10 border-primary/20';
+                            icon = Rocket;
+                            iconColor = 'bg-primary text-white shadow-sm';
                         }
                     }
+
+                    const Icon = icon;
 
                     return (
                         <button
@@ -272,23 +184,23 @@ const SelectedStudentsCarousel = memo(({
                                     setRemovingStudentId(null);
                                 }, 300);
                             }}
-                            className={`flex-shrink-0 flex items-center gap-2.5 p-2 rounded-xl border transition-all duration-300 min-w-[170px] shadow-sm text-left group relative snap-center ${statusColor} ${isRemoving ? 'opacity-0 scale-95 blur-md translate-y-2' : 'hover:border-[var(--color-primary)]/40 hover:shadow-md active:scale-95'}`}
+                            className={`flex-shrink-0 flex items-center gap-2.5 p-2 rounded-xl border transition-[background-color,border-color,box-shadow,opacity,transform,filter] duration-200 min-w-[170px] shadow-sm text-left group relative snap-center ${statusColor} ${isRemoving ? 'opacity-0 scale-95 blur-md translate-y-2' : 'hover:border-[var(--color-primary)]/40 hover:shadow-sm active:scale-95'}`}
                         >
-                            <div className="flex items-center gap-2.5 w-full transition-all duration-300 group-hover:blur-[2px] group-hover:opacity-30">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black overflow-hidden shrink-0 transition-all duration-500 group-hover:rotate-6 ${iconColor}`}>
-                                    {student.foto ? <img src={student.foto} alt="" className="w-full h-full object-cover" /> : (student.name?.charAt(0) || '?')}
+                            <div className="flex items-center gap-2.5 w-full transition-[filter,opacity] duration-200 group-hover:blur-[2px] group-hover:opacity-30">
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold overflow-hidden shrink-0 transition-[background-color,color,transform] duration-200 group-hover:rotate-6 ${iconColor}`}>
+                                    {student.foto ? <img src={student.foto} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" /> : (student.name?.charAt(0) || '?')}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-[10px] font-black text-[var(--color-text)] truncate leading-tight tracking-tight">{student.name}</p>
-                                    <p className="text-[8px] truncate font-bold uppercase tracking-wider mt-0.5 flex items-center gap-1 text-[var(--color-text-muted)] opacity-60">
-                                        <FontAwesomeIcon icon={isPromoteMode && bulkClassId ? icon : faUserTie} className="text-[7px]" />
+                                    <p className="text-xs font-bold text-[var(--color-text)] truncate leading-tight tracking-tight">{student.name}</p>
+                                    <p className="text-xs truncate font-bold uppercase tracking-wider mt-0.5 flex items-center gap-1 text-[var(--color-text-muted)] opacity-60">
+                                        {isPromoteMode && bulkClassId ? <Icon className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}
                                         {student.className || 'Tanpa Kelas'}
                                     </p>
                                 </div>
                             </div>
-                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 z-20">
-                                <div className="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-500/40 scale-75 group-hover:scale-110 transition-transform duration-300">
-                                    <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-20">
+                                <div className="w-7 h-7 rounded-full bg-danger text-white flex items-center justify-center shadow-sm scale-75 group-hover:scale-110 transition-transform duration-200">
+                                    <X className="w-4 h-4" loading="lazy" decoding="async" />
                                 </div>
                             </div>
                         </button>
@@ -300,7 +212,7 @@ const SelectedStudentsCarousel = memo(({
                     {selectedStudents.slice(0, 10).map((_, i) => (
                         <div
                             key={i}
-                            className={`rounded-full transition-all duration-300 ${activeIdx === i
+                            className={`rounded-full transition-[width,height,background-color] duration-200 ${activeIdx === i
                                 ? 'w-5 h-1.5 bg-[var(--color-primary)]'
                                 : 'w-1.5 h-1.5 bg-[var(--color-text-muted)]/30'
                                 }`}
@@ -316,15 +228,413 @@ const SelectedStudentsCarousel = memo(({
 });
 
 
+
+// ─── Potongan UI kecil (selaras PermitPage) ────────────────────────────
+// sky & orange dipertahankan: tidak ada token untuk warna info/nuansa tsb (preseden attendance: purple/orange)
+const CHIP_COLORS = {
+    indigo: 'text-primary bg-primary/10',
+    sky: 'text-sky-600 bg-sky-500/10',
+    rose: 'text-danger bg-danger/10',
+    emerald: 'text-success bg-success/10',
+    amber: 'text-warning bg-warning/10',
+    orange: 'text-orange-600 bg-orange-500/10',
+}
+
+// Chip ringkas: statis (statistik) atau tombol (insight yang bisa memfilter)
+function StatChip({ icon: IconCmp, label, value, color = "indigo", loading, onClick, active }) {
+    const cls = `flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-lg border bg-surface shrink-0 snap-start transition-all ${active ? 'border-primary ring-1 ring-primary' : 'border-border'} ${onClick ? 'hover:bg-surface-alt active:scale-95 cursor-pointer' : ''}`
+    const body = (
+        <>
+            <span className={`w-6 h-6 rounded-md flex items-center justify-center ${CHIP_COLORS[color]}`}>
+                <IconCmp className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-sm font-semibold tabular-nums text-text max-w-[120px] truncate">{loading ? '–' : value}</span>
+            <span className="text-xs text-text-muted whitespace-nowrap">{label}</span>
+        </>
+    )
+    return onClick
+        ? <button type="button" onClick={onClick} className={cls}>{body}</button>
+        : <div className={cls}>{body}</div>
+}
+
+const TH = 'px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-text-muted'
+
+// Skeleton memakai struktur kolom yang sama dengan tabel asli
+function StudentTableSkeleton({ rows = 8 }) {
+    const bar = (w) => <div className={`h-2.5 rounded-full bg-border/70 ${w}`} />
+    return (
+        <div className="overflow-x-auto animate-pulse">
+            <table className="w-full text-left">
+                <thead>
+                    <tr className="border-b border-border bg-surface-alt/60">
+                        <th className={`${TH} w-10`}></th>
+                        <th className={TH}>Siswa</th>
+                        <th className={TH}>Kelas</th>
+                        <th className={`${TH} hidden lg:table-cell`}>Status</th>
+                        <th className={`${TH} hidden lg:table-cell`}>Poin</th>
+                        <th className={TH}><div className="flex justify-end">Aksi</div></th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                    {Array.from({ length: rows }).map((_, i) => (
+                        <tr key={i}>
+                            <td className="px-4 py-2.5"><div className="w-4 h-4 rounded bg-border/70" /></td>
+                            <td className="px-4 py-2.5">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-xl bg-border/70 shrink-0" />
+                                    <div className="space-y-1.5">{bar('w-32')}{bar('w-20')}</div>
+                                </div>
+                            </td>
+                            <td className="px-4 py-2.5">{bar('w-20')}</td>
+                            <td className="px-4 py-2.5 hidden lg:table-cell"><div className="h-5 w-14 rounded-md bg-border/70" /></td>
+                            <td className="px-4 py-2.5 hidden lg:table-cell">{bar('w-8')}</td>
+                            <td className="px-4 py-2.5">
+                                <div className="flex justify-end gap-1.5">
+                                    <div className="h-8 w-8 rounded-lg bg-border/70" />
+                                    <div className="h-8 w-8 rounded-lg bg-border/70" />
+                                    <div className="h-8 w-8 rounded-lg bg-border/70" />
+                                </div>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )
+}
+
+const STATUS_STYLE = {
+    aktif: 'text-success bg-success/10',
+    lulus: 'text-primary bg-primary/10',
+    pindah: 'text-warning bg-warning/10',
+    keluar: 'text-danger bg-danger/10',
+}
+
+const STATUS_TABS = [
+    { key: '', label: 'Semua' },
+    { key: 'aktif', label: 'Aktif' },
+    { key: 'lulus', label: 'Lulus' },
+    { key: 'pindah', label: 'Pindah' },
+    { key: 'keluar', label: 'Keluar' },
+]
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ActionMenu — dropdown aksi bergrup (dikendalikan lewat data / config)
+// ═════════════════════════════════════════════════════════════════════════════
+const MENU_WIDTH = 336 // px — satu sumber kebenaran untuk lebar & posisi
+
+/** Ambil (atau buat) container portal berdasarkan id. */
+function getPortalContainer(id) {
+    let el = document.getElementById(id)
+    if (!el) {
+        el = document.createElement('div')
+        el.id = id
+        document.body.appendChild(el)
+    }
+    return el
+}
+
+/**
+ * Dropdown aksi bergrup (ala menu Vercel / GitHub) — dikendalikan lewat data.
+ *
+ * @param {boolean} mounted        menu ada di DOM (untuk animasi keluar)
+ * @param {boolean} isOpen         menu tampil
+ * @param {DOMRect} rect           getBoundingClientRect() tombol pemicu
+ * @param {Function} onClose
+ * @param {string} [portalId]     id container portal (dibuat otomatis kalau belum ada)
+ * @param {React.RefObject} [triggerRef]  fokus dikembalikan ke sini saat menu ditutup
+ * @param {string} [label]         aria-label menu
+ * @param {Array<{
+ *   title: string,
+ *   items: Array<{
+ *     id: string,
+ *     label: string,
+ *     description?: string,
+ *     icon: React.ComponentType<{ className?: string }>,
+ *     onSelect: Function,
+ *     show?: boolean,              // default true
+ *     disabled?: boolean,
+ *     disabledReason?: string,     // tampil sebagai tooltip saat disabled
+ *     tone?: 'default' | 'danger',
+ *     shortcut?: string[],         // hint, contoh ['Ctrl', 'E'] (desktop saja)
+ *   }>
+ * }>} sections
+ */
+function ActionMenu({
+    mounted,
+    isOpen,
+    rect,
+    onClose,
+    portalId = 'portal-action-menu',
+    triggerRef,
+    label = 'Menu aksi',
+    sections = [],
+}) {
+    const menuRef = useRef(null)
+
+    /* Fokus ke item pertama saat dibuka; kembalikan ke tombol saat ditutup */
+    useEffect(() => {
+        if (!isOpen) return
+        const first = menuRef.current?.querySelector('[role="menuitem"]:not([aria-disabled="true"])')
+        first?.focus()
+        const trigger = triggerRef?.current
+        return () => trigger?.focus?.()
+    }, [isOpen, triggerRef])
+
+    if (!mounted || !rect) return null
+
+    const visible = sections
+        .map(s => ({ ...s, items: s.items.filter(i => i.show !== false) }))
+        .filter(s => s.items.length > 0)
+
+    const handleKeyDown = e => {
+        const items = [...menuRef.current.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"])')]
+        const i = items.indexOf(document.activeElement)
+        switch (e.key) {
+            case 'ArrowDown': e.preventDefault(); items[(i + 1) % items.length]?.focus(); break
+            case 'ArrowUp': e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); break
+            case 'Home': e.preventDefault(); items[0]?.focus(); break
+            case 'End': e.preventDefault(); items[items.length - 1]?.focus(); break
+            case 'Escape': e.preventDefault(); e.stopPropagation(); onClose(); break
+            case 'Tab': onClose(); break
+            default:
+        }
+    }
+
+    const handleSelect = item => {
+        if (item.disabled) return
+        onClose()
+        item.onSelect()
+    }
+
+    return createPortal(
+        <>
+            <div
+                className={`fixed inset-0 z-[9990] bg-black/5 transition-opacity duration-200 ${isOpen ? 'opacity-100' : 'opacity-0'}`}
+                onClick={onClose}
+            />
+            <div
+                ref={menuRef}
+                role="menu"
+                aria-label={label}
+                onKeyDown={handleKeyDown}
+                className={`fixed z-[9991] rounded-xl border border-border bg-surface shadow-xl p-2 origin-top-right transition-[opacity,transform] duration-200 ease-out
+                ${isOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2 pointer-events-none'}`}
+                style={{
+                    width: MENU_WIDTH,
+                    maxWidth: 'calc(100vw - 1.25rem)',
+                    top: rect.bottom + 8,
+                    // Anchor kanan menu ke kanan tombol; di layar sempit clamp ke tepi viewport
+                    left: Math.max(10, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 10)),
+                }}
+            >
+                {visible.map((section, si) => (
+                    <div key={section.title} role="group" aria-label={section.title}>
+                        {si > 0 && <div className="h-px bg-border my-1.5 mx-2" role="separator" />}
+                        <p className="px-3 pt-2 pb-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
+                            {section.title}
+                        </p>
+
+                        {section.items.map((item, ii) => {
+                            const Icon = item.icon
+                            const danger = item.tone === 'danger'
+                            const prev = section.items[ii - 1]
+                            // Aksi berbahaya dipisahkan dari aksi biasa di grup yang sama
+                            const needsDivider = danger && prev && prev.tone !== 'danger'
+
+                            return (
+                                <React.Fragment key={item.id}>
+                                    {needsDivider && <div className="h-px bg-border my-1.5 mx-2" role="separator" />}
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        tabIndex={-1}
+                                        aria-disabled={item.disabled || undefined}
+                                        title={item.disabled ? item.disabledReason : undefined}
+                                        onClick={() => handleSelect(item)}
+                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left outline-none transition-colors
+                                        ${item.disabled
+                                                ? 'opacity-40 cursor-not-allowed'
+                                                : danger
+                                                    ? 'hover:bg-danger/10 focus-visible:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger/40'
+                                                    : 'hover:bg-surface-alt focus-visible:bg-surface-alt focus-visible:ring-2 focus-visible:ring-primary/40'
+                                            }`}
+                                    >
+                                        {/* Ukuran tetap + shrink-0 → semua judul sejajar */}
+                                        <span
+                                            className={`flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border
+                                            ${danger
+                                                    ? 'border-danger/20 bg-danger/10 text-danger'
+                                                    : 'border-border bg-surface-alt text-text-muted'
+                                                }`}
+                                        >
+                                            <Icon className="w-4 h-4" aria-hidden="true" />
+                                        </span>
+
+                                        <span className="flex-1 min-w-0">
+                                            <span className={`block text-sm font-semibold leading-tight ${danger ? 'text-danger' : 'text-text'}`}>
+                                                {item.label}
+                                            </span>
+                                            {item.description && (
+                                                <span className="block text-xs text-text-muted leading-snug mt-0.5">
+                                                    {item.description}
+                                                </span>
+                                            )}
+                                        </span>
+
+                                        {item.shortcut && (
+                                            <span className="hidden sm:flex items-center gap-1 shrink-0">
+                                                {item.shortcut.map((k, i) => <Kbd key={`${k}-${i}`}>{k}</Kbd>)}
+                                            </span>
+                                        )}
+                                    </button>
+                                </React.Fragment>
+                            )
+                        })}
+                    </div>
+                ))}
+            </div>
+        </>,
+        getPortalContainer(portalId)
+    )
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// StudentsHeaderMenu — tombol "Aksi lainnya" + menu Data / Manajemen
+// ═════════════════════════════════════════════════════════════════════════════
+/**
+ * Tombol "Aksi lainnya" + dropdown Data / Manajemen di header halaman Data Siswa.
+ * State buka/tutup tetap dimiliki halaman (dipakai juga oleh listener Esc global),
+ * sedangkan posisi & animasi keluar diurus di sini.
+ *
+ * @param {boolean} isOpen
+ * @param {(v: boolean | ((prev: boolean) => boolean)) => void} setIsOpen
+ * @param {{ canImportCSV, canImportGSheets, canExport, canBulkPhoto, canArchive, canResetPoints, canEdit }} can
+ * @param {{ onImport, onGSheets, onExport, onBulkPhoto, onArchive, onResetPoints }} actions
+ */
+const StudentsHeaderMenu = memo(function StudentsHeaderMenu({ isOpen, setIsOpen, can, actions }) {
+    const btnRef = useRef(null)
+    const [rect, setRect] = useState(null)
+    // Unmount ditunda 200ms setelah tutup supaya animasi keluar sempat jalan
+    const [mounted, setMounted] = useState(false)
+
+    useEffect(() => {
+        if (isOpen) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi terpaksa: animasi keluar
+            setMounted(true)
+        } else {
+            const t = setTimeout(() => setMounted(false), 200)
+            return () => clearTimeout(t)
+        }
+    }, [isOpen])
+
+    // Jaga menu tetap menempel ke tombol saat scroll / resize
+    useEffect(() => {
+        if (!isOpen) return
+        const update = () => btnRef.current && setRect(btnRef.current.getBoundingClientRect())
+        update()
+        window.addEventListener('scroll', update, true)
+        window.addEventListener('resize', update)
+        return () => {
+            window.removeEventListener('scroll', update, true)
+            window.removeEventListener('resize', update)
+        }
+    }, [isOpen])
+
+    const sections = useMemo(() => [
+        {
+            title: 'Data',
+            items: [
+                {
+                    id: 'import-csv', label: 'Import Excel',
+                    description: 'Unggah data murid masal',
+                    icon: FileInput, show: can.canImportCSV, onSelect: actions.onImport,
+                },
+                {
+                    id: 'import-gsheets', label: 'Import GSheets',
+                    description: 'Sinkronisasi data via Google Sheets',
+                    icon: LinkIcon, show: can.canImportGSheets, onSelect: actions.onGSheets,
+                },
+                {
+                    id: 'export', label: 'Export Data',
+                    description: 'Cadangkan seluruh database',
+                    icon: FileOutput, show: can.canExport, shortcut: ['Ctrl', 'E'], onSelect: actions.onExport,
+                },
+                {
+                    id: 'bulk-photo', label: 'Bulk Foto',
+                    description: 'Update foto siswa secara masal via NISN',
+                    icon: Camera, show: can.canBulkPhoto, onSelect: actions.onBulkPhoto,
+                },
+            ],
+        },
+        {
+            title: 'Manajemen',
+            items: [
+                {
+                    id: 'archive', label: 'Arsip Siswa',
+                    description: 'Lihat & pulihkan data siswa tidak aktif',
+                    icon: Archive, show: can.canArchive, onSelect: actions.onArchive,
+                },
+                {
+                    id: 'reset-points', label: 'Reset Poin',
+                    description: 'Bersihkan semua poin untuk semester baru',
+                    icon: RotateCcw, show: can.canResetPoints, tone: 'danger',
+                    disabled: !can.canEdit, disabledReason: 'Kamu tidak punya izin mengedit',
+                    onSelect: actions.onResetPoints,
+                },
+            ],
+        },
+    ], [can, actions])
+
+    return (
+        <>
+            <button
+                ref={btnRef}
+                type="button"
+                onClick={() => {
+                    if (!isOpen) setRect(btnRef.current?.getBoundingClientRect())
+                    setIsOpen(v => !v)
+                }}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-label="Impor, ekspor & manajemen data"
+                title="Impor, ekspor & manajemen data"
+                className={`h-9 w-9 rounded-lg border flex items-center justify-center text-sm transition-all active:scale-95 ${isOpen
+                        ? 'bg-primary/10 border-primary/30 text-primary'
+                        : 'bg-surface-alt border-border text-text-muted hover:text-text hover:bg-border'
+                    }`}
+            >
+                <SlidersHorizontal className="w-4 h-4" />
+            </button>
+
+            <ActionMenu
+                mounted={mounted}
+                isOpen={isOpen}
+                rect={rect}
+                onClose={() => setIsOpen(false)}
+                portalId="portal-header-menu"
+                triggerRef={btnRef}
+                label="Aksi data siswa"
+                sections={sections}
+            />
+        </>
+    )
+})
+
+
+// ─── Keyboard shortcut halaman: binding + daftar modal dari SATU deklarasi items ───
+// (listener global & pengelompokan sections ditangani usePageShortcuts di @shared/hooks)
+
+
 export default function StudentsPage() {
     const { addToast, addUndoToast } = useToast()
-    const { dir } = useLanguage()
+    const { dir, t, language } = useLanguage()
     const { enabled: canEdit } = useFlag('access.teacher_students')
     const navigateLocal = useNavigate()
     const [classSearchQuery, setClassSearchQuery] = useState('')
     const [removingStudentId, setRemovingStudentId] = useState(null)
 
-    const core = useStudentsCore({ addToast, addUndoToast })
+    const core = useCore({ addToast, addUndoToast })
 
     // De-structure from core
     const {
@@ -336,42 +646,39 @@ export default function StudentsPage() {
         showAdvancedFilter, setShowAdvancedFilter, debouncedSearch, activeFilterCount, resetAllFilters,
         isModalOpen, setIsModalOpen, isPrintModalOpen, setIsPrintModalOpen,
         activeModal, setActiveModal, isHeaderMenuOpen, setIsHeaderMenuOpen,
-        isShortcutOpen, setIsShortcutOpen, photoZoom, setPhotoZoom,
+        photoZoom, setPhotoZoom,
         isPrivacyMode, setIsPrivacyMode, isAnyModalOpen,
-        selectedStudent, setSelectedStudent, studentToDelete, setStudentToDelete,
-        selectedStudentIds, setSelectedStudentIds, submitting, setSubmitting,
+        selectedStudent, studentToDelete,
+        selectedStudentIds, setSelectedStudentIds, submitting,
         newlyCreatedStudent, setNewlyCreatedStudent,
         bulkClassId, setBulkClassId, bulkTagAction, setBulkTagAction,
         bulkPointValue, setBulkPointValue, bulkPointLabel, setBulkPointLabel,
         bulkRoomId, setBulkRoomId,
-        behaviorHistory, setBehaviorHistory, raportHistory, setRaportHistory,
+        behaviorHistory, raportHistory,
         profileTab, setProfileTab, timelineFilter, setTimelineFilter,
-        timelineVisible, setTimelineVisible, auditLogs, setAuditLogs, loadingAudit, setLoadingAudit,
+        timelineVisible, setTimelineVisible,
         loadingHistory,
         handleSubmit, handleAdd, handleEdit, confirmDelete, executeDelete, closeModal,
         toggleSelectAll, toggleSelectStudent, handleBulkPromote, handleBulkDelete,
         handleBulkPointUpdate, handleBulkTagApply, handleBulkRoomAssign,
-        fetchArchivedStudents, handleRestoreStudent, handlePermanentDelete, setArchivedStudents,
-        fetchUsedTags, handleToggleTag, handleGlobalDeleteTag, handleGlobalRenameTag,
-        fetchBehaviorHistory, fetchRaportHistory, handleViewProfile,
-        handleResetPin, checkDuplicate, fetchAuditLog, fetchClassHistory, handleViewClassHistory,
-        handleQuickPoint, handleInlineUpdate, handleTogglePin, handlePhotoUpload,
-        handleInlineSubmit, handleViewQR, handleViewPrint, handleBulkWA, buildWAMessage, openWAForStudent, waTemplate,
+        handleToggleTag, handleGlobalDeleteTag, handleGlobalRenameTag,
+        handleViewProfile,
+        handleResetPin, handleQuickPoint, handleTogglePin, handlePhotoUpload,
+        handleInlineSubmit, handleBulkWA, buildWAMessage, openWAForStudent, waTemplate,
         generateStudentPDF, handlePrintSingle, handlePrintThermal, handleSavePNG, handleBulkPrint,
-        handleBulkPhotoMatch, handleBulkPhotoUpload, handleClassBreakdown, handleBatchResetPoints,
+        handleBulkPhotoMatch, handleBulkPhotoUpload, handleBatchResetPoints,
         // State Helpers
-        tagToEdit, setTagToEdit, duplicateWarning,
-        checkingDuplicate, gSheetsUrl, setGSheetsUrl, fetchingGSheets, setFetchingGSheets,
+        tagToEdit, setTagToEdit,
+        gSheetsUrl, setGSheetsUrl, fetchingGSheets, setFetchingGSheets,
         page, setPage, pageSize, setPageSize, jumpPage, setJumpPage, generatingPdf,
         studentForTags, setStudentForTags, renameInput, setRenameInput,
-        archivePage, setArchivePage, archivePageSize, setArchivePageSize, loadingRaport,
-        allSelected, someSelected, lastReportMap,
-        allUsedTags, tagStats, loadingArchived, archivedStudents, loadingClassHistory, classHistory,
-        isInlineAddOpen, setIsInlineAddOpen, inlineForm, setInlineForm, submittingInline, setSubmittingInline,
+        loadingRaport,
+        allUsedTags, loadingClassHistory, classHistory,
+        isInlineAddOpen, setIsInlineAddOpen, inlineForm, setInlineForm, submittingInline,
         classBreakdownData, loadingBreakdown, resetPointsClassId, setResetPointsClassId, resettingPoints,
         resettingPin, uploadingPhoto, broadcastTemplate, setBroadcastTemplate, customWaMsg, setCustomWaMsg, broadcastIndex, setBroadcastIndex,
-        formDataRef, importFileInputRef, photoInputRef, searchInputRef, headerMenuRef, shortcutRef, cardCaptureRef,
-        selectedStudents, selectedStudentsWithPhone, selectedIdSet, generateCode, handleAddCustomTag,
+        importFileInputRef, searchInputRef, cardCaptureRef,
+        selectedStudents, selectedStudentsWithPhone, selectedIdSet, generateCode,
         bulkPhotoMatches, uploadingBulkPhotos, setBulkPhotoMatches, allStudentsForBulk, matchingPhotos,
     } = core
     const { enabled: canImportCSV } = useFlag('students.import_csv')
@@ -394,49 +701,73 @@ export default function StudentsPage() {
 
     // --- Enterprise Enforcement: Sync flags with state ---
     useEffect(() => {
-        if (!canPrivacyMode && core.isPrivacyMode) {
-            core.setIsPrivacyMode(false)
+        if (!canPrivacyMode && isPrivacyMode) {
+            setIsPrivacyMode(false)
         }
-    }, [canPrivacyMode, core.isPrivacyMode, core.setIsPrivacyMode])
+    }, [canPrivacyMode, isPrivacyMode, setIsPrivacyMode])
 
     // --- Enterprise Logic: Data Fetching ---
     const statsScrollRef = useRef(null)
-    const [activeStatIdx, setActiveStatIdx] = useState(0)
+    const [statsScrollState, setStatsScrollState] = useState({ left: false, right: false })
+    const updateStatsScroll = useCallback(() => {
+        const el = statsScrollRef.current
+        if (!el) return
+        setStatsScrollState({
+            left: el.scrollLeft > 4,
+            right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+        })
+    }, [])
+    const scrollStats = useCallback((dir) => {
+        const el = statsScrollRef.current
+        if (!el) return
+        el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' })
+    }, [])
+
+    // Ukur ulang saat data stats berubah (jumlah chip bisa bertambah/berkurang)
+    useEffect(() => {
+        updateStatsScroll()
+    }, [updateStatsScroll, globalStats])
 
 
 
     // Import/Export Logic
-    const importExport = useStudentsImportExport({
+    const importExport = useImportExport({
         students, classesList, fetchData, fetchStats, addToast, closeModal, importFileInputRef, generateCode,
         filterClasses, filterClass, filterGender, filterStatus, filterTag, filterMissing, debouncedSearch,
         filterPointMode, filterPointMin, filterPointMax, sortBy, selectedStudentIds, selectedStudents, gSheetsUrl,
         setFetchingGSheets, fetchingGSheets, profile: core.profile
     })
 
-    const handleViewTags = useCallback((s) => {
-        setStudentForTags(s)
-        setActiveModal('tag')
-    }, [setStudentForTags, setActiveModal])
 
     const {
         isImportModalOpen, setIsImportModalOpen, isExportModalOpen, setIsExportModalOpen,
         exportScope, setExportScope, exportColumns, setExportColumns,
-        importFileName, setImportFileName, importPreview, setImportPreview,
-        importIssues, setImportIssues, importing, setImporting,
-        importProgress, setImportProgress, importStep, setImportStep,
-        importRawData, setImportRawData, importFileHeaders, setImportFileHeaders,
-        importColumnMapping, setImportColumnMapping, importDuplicates, setImportDuplicates,
+        importFileName, importPreview, resetImport,
+        importIssues, importing,
+        importProgress, importStep, setImportStep,
+        importRawData, importFileHeaders,
+        importColumnMapping, setImportColumnMapping,
         importSkipDupes, setImportSkipDupes, importDragOver, setImportDragOver,
         importValidationOpen, setImportValidationOpen, importLoading, setImportLoading,
-        isRevalidating, setIsRevalidating, importEditCell, setImportEditCell,
-        importCachedDBStudents, setImportCachedDBStudents, exporting, setExporting,
-        importReadyRows, hasImportBlockingErrors, ALL_EXPORT_COLUMNS, SYSTEM_COLS,
-        processImportFile, handleImportClick, handleFileChange, handleCommitImport,
-        handleBulkFix, validateImportPreview, handleDownloadTemplate,
+        importEditCell, setImportEditCell,
+        exporting,
+        importReadyRows, hasImportBlockingErrors, SYSTEM_COLS,
+        processImportFile, handleImportClick, handleCommitImport,
+
+        handleBulkFixClassGroup, handleDownloadTemplate,
         handleExportCSV, handleExportExcel, handleExportPDF, handleFetchGSheets,
-        fetchFilteredForExport, getExportData, importTab, setImportTab,
-        downloadBlob, buildImportPreview, handleImportCellEdit, handleRemoveImportRow
+        buildImportPreview, handleImportCellEdit, handleRemoveImportRow
     } = importExport
+
+    // Konfigurasi modal import/export (butuh daftar kelas, t(), dan aksi bulk-fix)
+    const importConfig = useMemo(
+        () => buildImportConfig({ t, language, classesList, handleBulkFixClassGroup }),
+        [t, language, classesList, handleBulkFixClassGroup]
+    )
+    const exportConfig = useMemo(
+        () => buildExportConfig({ students, selectedStudentIds, exportScope, generateStudentPDF, addToast }),
+        [students, selectedStudentIds, exportScope, generateStudentPDF, addToast]
+    )
 
     const timelineFiltered = useMemo(() =>
         timelineFilter === 'pos' ? behaviorHistory.filter(i => (i.points ?? 0) > 0)
@@ -445,7 +776,7 @@ export default function StudentsPage() {
         , [behaviorHistory, timelineFilter])
 
     // UI States for Column Visibility
-    const [visibleColumns, setVisibleColumns] = useState(() => {
+    const [visibleColumns] = useState(() => {
         try {
             const saved = localStorage.getItem('students_visible_columns')
             if (saved) return JSON.parse(saved)
@@ -487,7 +818,7 @@ export default function StudentsPage() {
         if (viewTransitionTimer.current) clearTimeout(viewTransitionTimer.current)
         viewTransitionTimer.current = setTimeout(() => {
             setMobileView(newView)
-            try { localStorage.setItem('students_mobile_view', newView) } catch (e) { }
+            try { localStorage.setItem('students_mobile_view', newView) } catch { /* abaikan: write error tidak fatal */ }
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     setIsViewTransitioning(false)
@@ -500,118 +831,37 @@ export default function StudentsPage() {
     const handleSearchChange = useCallback((val) => setSearchQuery(val), [setSearchQuery])
 
     const quickAddRef = useRef(null)
-    const [isColMenuOpen, setIsColMenuOpen] = useState(false)
-    const [colMenuPos, setColMenuPos] = useState({ top: 0, left: 0 })
-    const colMenuRef = useRef(null)
 
-    // Sticky portal refs & rects for header menu + shortcut dropdowns
-    const headerMenuBtnRef = useRef(null)
-    const shortcutBtnRef = useRef(null)
-    const [headerMenuRect, setHeaderMenuRect] = useState(null)
-    const [shortcutRect, setShortcutRect] = useState(null)
-    // Deferred unmount: keeps portal in DOM for 200ms after close so exit animation can play
-    const [headerMenuMounted, setHeaderMenuMounted] = useState(false)
-    useEffect(() => {
-        if (isHeaderMenuOpen) {
-            setHeaderMenuMounted(true)
-        } else {
-            const t = setTimeout(() => setHeaderMenuMounted(false), 200)
-            return () => clearTimeout(t)
-        }
-    }, [isHeaderMenuOpen])
+    // ---- SHORTCUTS (binding + daftar modal dari satu deklarasi — usePageShortcuts) ----
+    const sc = usePageShortcuts({
+        isBlocked: isAnyModalOpen || isExportModalOpen || isHeaderMenuOpen,
+        items: [
+            { section: 'Navigasi', keys: ['Ctrl', 'K'], label: 'Fokus ke search', icon: Search, onSelect: () => searchInputRef.current?.focus() },
+            { section: 'Navigasi', keys: ['Ctrl', 'F'], label: 'Toggle filter lanjutan', icon: SlidersHorizontal, onSelect: () => setShowAdvancedFilter(v => !v) },
+            { section: 'Navigasi', keys: ['Esc'], label: 'Tutup / clear / deselect', icon: X, onSelect: () => { setIsHeaderMenuOpen(false) } },
+            { section: 'Aksi', keys: ['N'], label: 'Tambah siswa baru', icon: Plus, when: canAddStudent && canEdit, onSelect: handleAdd },
+            { section: 'Aksi', keys: ['Ctrl', 'A'], label: 'Pilih semua / deselect', icon: CheckCheck, onSelect: toggleSelectAll },
+            { section: 'Aksi', keys: ['Ctrl', 'E'], label: 'Buka export', icon: FileOutput, when: canExport, onSelect: () => setIsExportModalOpen(true) },
+            { section: 'Tampilan', keys: ['P'], label: 'Toggle privacy mode', icon: EyeOff, when: canPrivacyMode, onSelect: () => setIsPrivacyMode(v => !v) },
+            { section: 'Tampilan', keys: ['R'], label: 'Refresh data', icon: RefreshCw, onSelect: () => { fetchData(); fetchStats() } },
+            { section: 'Tampilan', keys: ['X'], label: 'Reset semua filter', icon: RotateCcw, onSelect: resetAllFilters },
+            { section: 'Tampilan', keys: ['?'], label: 'Tampilkan shortcut ini', icon: Keyboard },
+        ],
+    })
 
-    // Sticky positioning - keep portaled dropdowns anchored on scroll/resize
-    useEffect(() => {
-        if (!isHeaderMenuOpen && !isShortcutOpen) return
-        const update = () => {
-            if (isHeaderMenuOpen && headerMenuBtnRef.current) setHeaderMenuRect(headerMenuBtnRef.current.getBoundingClientRect())
-            if (isShortcutOpen && shortcutBtnRef.current) setShortcutRect(shortcutBtnRef.current.getBoundingClientRect())
-        }
-        update()
-        window.addEventListener('scroll', update, true)
-        window.addEventListener('resize', update)
-        return () => { window.removeEventListener('scroll', update, true); window.removeEventListener('resize', update) }
-    }, [isHeaderMenuOpen, isShortcutOpen])
-
-    const toggleColumn = (key) => setVisibleColumns(prev => ({
-        ...prev,
-        [key]: !prev[key]
-    }))
-
-    const timelineGroups = useMemo(() =>
-        timelineFiltered.reduce((acc, item) => {
-            const key = new Date(item.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-            if (!acc[key]) acc[key] = []
-            acc[key].push(item)
-            return acc
-        }, {})
-        , [timelineFiltered])
-
-    // ---- GLOBAL LISTENERS (Shortcuts & Click Outside) ----
-    useEffect(() => {
-        const handleGlobalKeyDown = (e) => {
-            const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)
-
-            if (e.key === 'Escape') {
-                if (isTyping) {
-                    document.activeElement.blur()
-                } else {
-                    setIsColMenuOpen(false)
-                    setIsHeaderMenuOpen(false)
-                    setIsShortcutOpen(false)
-                }
-                return
-            }
-
-            if (isTyping) return
-
-            const key = e.key.toLowerCase()
-
-            if (e.ctrlKey && key === 'k') {
-                e.preventDefault()
-                searchInputRef.current?.focus()
-            } else if (e.ctrlKey && key === 'f') {
-                e.preventDefault()
-                setShowAdvancedFilter(v => !v)
-            } else if (key === 'n') {
-                e.preventDefault()
-                handleAdd()
-            } else if (e.ctrlKey && key === 'a') {
-                e.preventDefault()
-                toggleSelectAll()
-            } else if (e.ctrlKey && key === 'e') {
-                e.preventDefault()
-                setIsExportModalOpen(true)
-            } else if (key === 'p') {
-                setIsPrivacyMode(v => !v)
-            } else if (key === 'r') {
-                fetchData(); fetchStats()
-            } else if (key === 'x') {
-                resetAllFilters()
-            } else if (e.key === '?') {
-                setIsShortcutOpen(v => !v)
-            }
-        }
-
-        const handleGlobalClick = (e) => {
-            // Check if click is outside gear icon AND outside the portaled menu
-            if (colMenuRef.current &&
-                !colMenuRef.current.contains(e.target) &&
-                !e.target.closest('#portal-column-menu')) {
-                setIsColMenuOpen(false)
-            }
-        }
-
-        window.addEventListener('keydown', handleGlobalKeyDown)
-        document.addEventListener('mousedown', handleGlobalClick)
-        document.addEventListener('touchstart', handleGlobalClick)
-
-        return () => {
-            window.removeEventListener('keydown', handleGlobalKeyDown)
-            document.removeEventListener('mousedown', handleGlobalClick)
-            document.removeEventListener('touchstart', handleGlobalClick)
-        }
-    }, [handleAdd, toggleSelectAll, setIsExportModalOpen, fetchData, fetchStats, resetAllFilters, setIsHeaderMenuOpen, setIsShortcutOpen, setIsPrivacyMode, setShowAdvancedFilter, setIsColMenuOpen])
+    // ---- Menu header (Data / Manajemen) ----
+    const headerMenuCan = useMemo(
+        () => ({ canImportCSV, canImportGSheets, canExport, canBulkPhoto, canArchive, canResetPoints, canEdit }),
+        [canImportCSV, canImportGSheets, canExport, canBulkPhoto, canArchive, canResetPoints, canEdit]
+    )
+    const headerMenuActions = useMemo(() => ({
+        onImport: handleImportClick,
+        onGSheets: () => setActiveModal('gsheets'),
+        onExport: () => setIsExportModalOpen(true),
+        onBulkPhoto: () => setActiveModal('bulkPhoto'),
+        onArchive: () => navigateLocal('/master/students/archive'),
+        onResetPoints: () => { setResetPointsClassId(''); setActiveModal('resetPoints') },
+    }), [handleImportClick, setActiveModal, setIsExportModalOpen, navigateLocal, setResetPointsClassId])
 
     const timelineStats = useMemo(() => {
         const pos = behaviorHistory.filter(i => (i.points ?? 0) > 0)
@@ -626,8 +876,15 @@ export default function StudentsPage() {
         return { pos: pos.length, neg: neg.length, totalPos, totalNeg, thisMonthCount }
     }, [behaviorHistory])
 
-    const navigate = navigateLocal;
-
+    const initialLoading = loading && students.length === 0
+    const hasStatChips = canShowStats || globalStats.risk > 0 || globalStats.incompleteCount > 0 || globalStats.avgPointsLastWeek !== null
+    const hasInsights = globalStats.topPerformer || (globalStats.worstClass && globalStats.worstClass.avg < 0)
+    const classNameById = useMemo(() => {
+        const m = {}
+            ; (classesList || []).forEach((c) => { m[c.id] = c.name })
+        return m
+    }, [classesList])
+    const allOnPageSelected = students.length > 0 && students.every((s) => selectedIdSet.has(s.id))
 
     return (
         <DashboardLayout title="Data Siswa" hideHeader={isAnyModalOpen} hideSidebar={isAnyModalOpen}>
@@ -638,368 +895,232 @@ export default function StudentsPage() {
                 ` : ''}
             </style>
 
-            <div className="p-4 md:p-6 space-y-4 max-w-[1800px] mx-auto min-h-screen relative">
+            <div className="space-y-4 min-h-[calc(100dvh-6rem)] relative">
 
 
                 {/* Read-only Banner */}
                 {!canEdit && (
-                    <div className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center gap-2">
-                        <FontAwesomeIcon icon={faEyeSlash} className="text-rose-500 shrink-0 text-xs" />
-                        <p className="text-[11px] font-bold text-rose-600">Mode Read-only —” Edit data siswa dinonaktifkan oleh administrator.</p>
+                    <div className="px-4 py-2.5 rounded-xl bg-danger/10 border border-danger/20 flex items-center gap-2">
+                        <EyeOff className="w-4 h-4 text-danger shrink-0" />
+                        <p className="text-xs font-bold text-danger">Mode Read-only —” Edit data siswa dinonaktifkan oleh administrator.</p>
                     </div>
                 )}
 
+
                 {/* Header */}
                 <PageHeader
-                    badge="Master Data"
+                    badge="Kesantrian"
                     breadcrumbs={['Student Directory']}
                     title="Data Siswa"
                     subtitle={`Kelola ${globalStats.total} data siswa aktif dalam sistem laporan.`}
                     actions={
                         <>
-                        {/* Header Menu Button */}
-                        <button
-                            ref={headerMenuBtnRef}
-                            onClick={() => { if (!isHeaderMenuOpen) setHeaderMenuRect(headerMenuBtnRef.current?.getBoundingClientRect()); setIsHeaderMenuOpen(v => !v) }}
-                            className={`h-9 w-9 rounded-lg border flex items-center justify-center text-sm transition-all active:scale-95 ${isHeaderMenuOpen ? 'bg-[var(--color-primary)]/10 border-[var(--color-primary)]/30 text-[var(--color-primary)]' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)]'}`}
-                            title="Aksi lainnya"
-                        >
-                            <FontAwesomeIcon icon={faSliders} />
-                        </button>
-
-                        {/* Portaled Header Menu Dropdown */}
-                        {headerMenuMounted && headerMenuRect && createPortal(
-                            <>
-                                <div
-                                    className={`fixed inset-0 z-[9990] bg-black/5 backdrop-blur-[1px] transition-opacity duration-200 ${isHeaderMenuOpen ? 'opacity-100' : 'opacity-0'}`}
-                                    onClick={() => setIsHeaderMenuOpen(false)}
-                                />
-                                <div
-                                    className={`fixed z-[9991] w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl p-2 transition-all duration-200 ease-out origin-top-right
-                                        ${isHeaderMenuOpen ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'}`}
-                                    style={{
-                                        top: headerMenuRect.bottom + 8,
-                                        left: Math.max(10, headerMenuRect.right - 224)
-                                    }}
-                                >
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">Data</p>
-                                    {canImportCSV && (
-                                        <button onClick={() => { setIsHeaderMenuOpen(false); handleImportClick() }}
-                                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
-                                            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faFileImport} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Import CSV / Excel</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Unggah data murid masal dari file Excel/CSV</p>
-                                            </div>
-                                        </button>
-                                    )}
-                                    {canImportGSheets && (
-                                        <button onClick={() => { setIsHeaderMenuOpen(false); setActiveModal('gsheets') }}
-                                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
-                                            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faLink} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Import GSheets</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Sinkronisasi data otomatis via Google Sheets</p>
-                                            </div>
-                                        </button>
-                                    )}
-                                    {canExport && (
-                                        <button onClick={() => { setIsHeaderMenuOpen(false); setIsExportModalOpen(true) }}
-                                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
-                                            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faFileExport} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Export Data</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Cadangkan seluruh database ke format Excel</p>
-                                            </div>
-                                        </button>
-                                    )}
-                                    {canBulkPhoto && (
-                                        <button onClick={() => { setIsHeaderMenuOpen(false); setActiveModal('bulkPhoto') }}
-                                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--text-color)] transition-all group">
-                                            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faCamera} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Bulk Foto</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Update foto siswa secara masal via NISN</p>
-                                            </div>
-                                        </button>
-                                    )}
-
-                                    {(canArchive || canResetPoints) && <div className="h-px bg-[var(--color-border)] my-1 mx-2" />}
-                                    {(canArchive || canResetPoints) && <p className="px-3 py-2 text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Manajemen</p>}
-
-                                    {canArchive && (
-                                        <button onClick={() => { setIsHeaderMenuOpen(false); fetchArchivedStudents(); setActiveModal('archived') }}
-                                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] text-[var(--color-text)] transition-all group">
-                                            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faBoxArchive} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Arsip Siswa</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Lihat & pulihkan data siswa tidak aktif</p>
-                                            </div>
-                                        </button>
-                                    )}
-                                    {canResetPoints && (
-                                        <button
-                                            onClick={() => { setResetPointsClassId(''); setActiveModal('resetPoints'); setIsHeaderMenuOpen(false); }}
-                                            disabled={!canEdit}
-                                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--color-text)] transition-all group ${!canEdit ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[var(--color-surface-alt)]'}`}
-                                        >
-                                            <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                <FontAwesomeIcon icon={faRotateLeft} className="text-xs" />
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[11px] font-black leading-tight">Reset Poin</p>
-                                                <p className="text-[9px] opacity-60 font-medium leading-tight mt-0.5">Bersihkan semua poin untuk semester baru</p>
-                                            </div>
-                                        </button>
-                                    )}
-                                </div>
-                            </>,
-                            getPortalContainer('portal-header-menu')
-                        )}
-
-                        {/* Keyboard Shortcuts Button - hidden on mobile */}
-                        <button
-                            ref={shortcutBtnRef}
-                            onClick={() => { if (!isShortcutOpen) setShortcutRect(shortcutBtnRef.current?.getBoundingClientRect()); setIsShortcutOpen(v => !v) }}
-                            className={`hidden sm:flex h-9 w-9 rounded-lg border items-center justify-center transition-all active:scale-95
-                                ${isShortcutOpen
-                                    ? 'bg-[var(--color-primary)]/10 border-[var(--color-primary)]/30 text-[var(--color-primary)]'
-                                    : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                                }`}
-                            title="Keyboard Shortcuts (?)"
-                        >
-                            <FontAwesomeIcon icon={faKeyboard} className="text-sm" />
-                        </button>
-
-                        {/* Portaled Keyboard Shortcuts Dropdown */}
-                        {isShortcutOpen && shortcutRect && createPortal(
-                            <>
-                                <div className="fixed inset-0 z-[9990] bg-black/5 backdrop-blur-[1px]" onClick={() => setIsShortcutOpen(false)} />
-                                <div
-                                    className="fixed z-[9991] w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl shadow-black/10 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-200"
-                                    style={{
-                                        top: shortcutRect.bottom + 8,
-                                        left: Math.max(10, shortcutRect.right - 288)
-                                    }}
-                                >
-                                    <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
-                                        <p className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text)]">Keyboard Shortcuts</p>
-                                        <span className="text-[9px] text-[var(--color-text-muted)] font-bold">Tekan ? untuk toggle</span>
-                                    </div>
-                                    <div className="p-3 space-y-0.5">
-                                        {[
-                                            { section: 'Navigasi' },
-                                            { keys: ['Ctrl', 'K'], label: 'Fokus ke search' },
-                                            { keys: ['Ctrl', 'F'], label: 'Toggle filter lanjutan' },
-                                            { keys: ['Esc'], label: 'Tutup / clear / deselect' },
-                                            { section: 'Aksi' },
-                                            { keys: ['N'], label: 'Tambah siswa baru' },
-                                            { keys: ['Ctrl', 'A'], label: 'Pilih semua / deselect' },
-                                            { keys: ['Ctrl', 'E'], label: 'Buka export' },
-                                            { section: 'Tampilan' },
-                                            { keys: ['P'], label: 'Toggle privacy mode' },
-                                            { keys: ['R'], label: 'Refresh data' },
-                                            { keys: ['X'], label: 'Reset semua filter' },
-                                            { keys: ['?'], label: 'Tampilkan shortcut ini' },
-                                        ].map((item, i) => item.section ? (
-                                            <p key={i} className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] pt-2 pb-1 px-1">{item.section}</p>
-                                        ) : (
-                                            <div key={i} className="flex items-center justify-between px-1 py-1 rounded-lg hover:bg-[var(--color-surface-alt)] transition-all">
-                                                <span className="text-[11px] font-semibold text-[var(--color-text)]">{item.label}</span>
-                                                <div className="flex items-center gap-1">
-                                                    {item.keys.map((k, ki) => (
-                                                        <span key={ki} className="px-1.5 py-0.5 rounded-md bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[9px] font-black text-[var(--color-text-muted)] font-mono">{k}</span>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </>,
-                            getPortalContainer('portal-shortcut-menu')
-                        )}
-
-                        <input
-                            type="file"
-                            ref={importFileInputRef}
-                            onChange={handleFileChange}
-                            className="hidden"
-                            accept=".csv,.xlsx"
-                        />
-
-                        {canPrivacyMode && (
                             <button
-                                onClick={() => {
-                                    const next = !isPrivacyMode
-                                    setIsPrivacyMode(next)
-                                    addToast(next ? 'Mode privasi diaktifkan — Data sensitif disembunyikan' : 'Mode privasi dinonaktifkan', next ? 'info' : 'success')
-                                }}
-                                className={`h-9 w-9 sm:w-auto sm:px-3 rounded-lg border flex items-center justify-center sm:justify-start gap-2 transition-all active:scale-95 ${isPrivacyMode ? 'bg-amber-500/10 border-amber-500/30 text-amber-600' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'} `}
-                                title={isPrivacyMode ? "Matikan Mode Privasi" : "Aktifkan Mode Privasi"}
+                                onClick={() => { fetchData(); fetchStats() }}
+                                disabled={loading}
+                                title="Muat ulang data (R)"
+                                aria-label="Muat ulang data"
+                                className="h-9 w-9 rounded-lg border flex items-center justify-center transition-all bg-surface-alt border-border text-text-muted enabled:hover:text-text enabled:active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
-                                <FontAwesomeIcon icon={isPrivacyMode ? faEyeSlash : faEye} className="text-sm" />
-                                <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">
-                                    Privasi
-                                </span>
+                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                             </button>
-                        )}
+                            <StudentsHeaderMenu
+                                isOpen={isHeaderMenuOpen}
+                                setIsOpen={setIsHeaderMenuOpen}
+                                can={headerMenuCan}
+                                actions={headerMenuActions}
+                            />
 
-                        {canAddStudent && (
+                            {/* Keyboard Shortcuts Button - hidden on mobile */}
                             <button
-                                onClick={handleAdd}
-                                disabled={!canEdit}
-                                className="h-9 px-4 sm:px-5 rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-95 shadow-md shadow-[var(--color-primary)]/20 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10"
+                                onClick={sc.toggle}
+                                className={`hidden sm:flex h-9 w-9 rounded-lg border items-center justify-center transition-colors active:scale-95
+                                ${sc.isOpen
+                                        ? 'bg-primary/10 border-primary/30 text-primary'
+                                        : 'bg-surface-alt border-border text-text-muted hover:text-text'
+                                    }`}
+                                title="Keyboard Shortcuts (?)"
                             >
-                                <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
-                                <span>{canEdit ? 'Tambah Siswa' : 'Read-only'}</span>
+                                <Keyboard className="w-4 h-4" />
                             </button>
-                        )}
+
+                            <ShortcutsModal
+                                isOpen={sc.isOpen}
+                                onClose={sc.close}
+                                sections={sc.sections}
+                            />
+
+                            {canPrivacyMode && (
+                                <button
+                                    onClick={() => {
+                                        const next = !isPrivacyMode
+                                        setIsPrivacyMode(next)
+                                        addToast(next ? 'Mode privasi diaktifkan — Data sensitif disembunyikan' : 'Mode privasi dinonaktifkan', next ? 'info' : 'success')
+                                    }}
+                                    className={`h-9 w-9 sm:w-auto sm:px-3 rounded-lg border flex items-center justify-center sm:justify-start gap-2 transition-[background-color,border-color,color,transform] active:scale-95 ${isPrivacyMode ? 'bg-warning/10 border-warning/30 text-warning' : 'bg-[var(--color-surface-alt)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'} `}
+                                    title={isPrivacyMode ? "Matikan Mode Privasi" : "Aktifkan Mode Privasi"}
+                                >
+                                    {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    <span className="text-xs font-bold uppercase tracking-wide hidden md:inline">
+                                        Privasi
+                                    </span>
+                                </button>
+                            )}
+
+
+                            {canAddStudent && (
+                                <Button onClick={handleAdd} disabled={!canEdit}>
+                                    <Plus className="w-4 h-4" /> {canEdit ? 'Tambah Siswa' : 'Read-only'}
+                                </Button>
+                            )}
                         </>
                     }
                 />
 
-                {/* Stats Row Wrapper */}
-                {canShowStats && (
-                    <StatsCarousel count={4} cols={4}>
-                        <StatCard
-                            key="total"
-                            icon={faUsers}
-                            label="Total Siswa"
-                            value={globalStats.total}
-                            subValue="Siswa aktif terdaftar"
-                            color="sky"
-                        />
-                        <StatCard
-                            key="boys"
-                            icon={faMars}
-                            label="Putra"
-                            value={globalStats.boys}
-                            subValue={`${Math.round((globalStats.boys / (globalStats.total || 1)) * 100)}% dari total siswa`}
-                            color="indigo"
-                        />
-                        <StatCard
-                            key="girls"
-                            icon={faVenus}
-                            label="Putri"
-                            value={globalStats.girls}
-                            subValue={`${Math.round((globalStats.girls / (globalStats.total || 1)) * 100)}% dari total siswa`}
-                            color="rose"
-                        />
-                        <StatCard
-                            key="points"
-                            icon={faTrophy}
-                            label="Rata-rata Poin"
-                            value={globalStats.avgPoints}
-                            trend={globalStats.avgPointsLastWeek !== null ? Math.abs(globalStats.avgPointsLastWeek) : null}
-                            trendUp={globalStats.avgPointsLastWeek >= 0}
-                            subValue="Rata-rata poin per siswa"
-                            color="emerald"
-                            onClick={() => { setFilterPointMode('positive'); resetAllFilters({ filterPointMode: 'positive' }) }}
-                        />
-                    </StatsCarousel>
-                )}
+                {/* Stats: chip angka ringkas, 1 row — scroll horizontal + panah saat layar sempit */}
+                {hasStatChips && (
+                    <div className="relative">
+                        <div
+                            ref={statsScrollRef}
+                            onScroll={updateStatsScroll}
+                            className="flex gap-2 overflow-x-auto scrollbar-hide snap-x snap-mandatory"
+                        >
+                        {canShowStats && (
+                            <>
+                                <StatChip icon={Users} label="Total Siswa" value={globalStats.total} color="indigo" loading={initialLoading} />
+                                <StatChip icon={MarsIcon} label="Putra" value={globalStats.boys} color="sky" loading={initialLoading} />
+                                <StatChip icon={VenusIcon} label="Putri" value={globalStats.girls} color="rose" loading={initialLoading} />
+                                <StatChip
+                                    icon={Trophy}
+                                    label="Rata-rata Poin"
+                                    value={globalStats.avgPoints}
+                                    color="emerald"
+                                    loading={initialLoading}
+                                    onClick={() => { setFilterPointMode('positive'); resetAllFilters({ filterPointMode: 'positive' }) }}
+                                />
+                            </>
+                        )}
 
-                {/*  INSIGHT ROW */}
-                {(globalStats.risk > 0 || globalStats.incompleteCount > 0 || globalStats.topPerformer || (globalStats.worstClass && globalStats.worstClass.avg < 0) || globalStats.avgPointsLastWeek !== null) && (
-                    <div className="flex overflow-x-auto scrollbar-hide gap-2 mb-6 animate-in fade-in slide-in-from-top-1 duration-500 pb-1">
-
-                        {/* Siswa berisiko */}
                         {globalStats.risk > 0 && (
-                            <button
+                            <StatChip
+                                icon={TriangleAlert} label="Berisiko" value={globalStats.risk} color="rose"
+                                active={filterPointMode === 'risk'}
                                 onClick={() => { setFilterPointMode(filterPointMode === 'risk' ? '' : 'risk'); setShowAdvancedFilter(true) }}
-                                className={`flex items-center gap-3 px-3 py-2 rounded-xl border transition-all hover:scale-[1.02] active:scale-95 shrink-0 ${filterPointMode === 'risk' ? 'border-red-500 bg-red-500/5 ring-1 ring-red-500' : 'bg-red-500/[0.08] border-red-500/20 hover:bg-red-500/[0.15] text-red-600'}`}
-                            >
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${filterPointMode === 'risk' ? 'bg-red-500 text-white' : 'bg-red-500/15'}`}>
-                                    <FontAwesomeIcon icon={faTriangleExclamation} className="text-[10px]" />
-                                </div>
-                                <div className="text-left whitespace-nowrap">
-                                    <p className="text-[10px] font-black leading-none">{globalStats.risk} Berisiko</p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] font-bold mt-0.5">Poin rendah</p>
-                                </div>
-                            </button>
+                            />
                         )}
 
-                        {/* Data tidak lengkap */}
                         {globalStats.incompleteCount > 0 && (
-                            <button
+                            <StatChip
+                                icon={CircleAlert} label="Tidak Lengkap" value={globalStats.incompleteCount} color="amber"
+                                active={filterMissing === 'all'}
                                 onClick={() => { setFilterMissing(filterMissing === 'all' ? '' : 'all'); setShowAdvancedFilter(true) }}
-                                className={`flex items-center gap-3 px-3 py-2 rounded-xl border transition-all hover:scale-[1.02] active:scale-95 shrink-0 ${filterMissing === 'all' ? 'border-amber-500 bg-amber-500/5 ring-1 ring-amber-500' : 'bg-amber-500/[0.08] border-amber-500/20 hover:bg-amber-500/[0.15]'}`}
-                            >
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${filterMissing === 'all' ? 'bg-amber-500 text-white' : 'bg-amber-500/15'}`}>
-                                    <FontAwesomeIcon icon={faCircleExclamation} className="text-amber-500 text-[10px]" />
-                                </div>
-                                <div className="text-left whitespace-nowrap">
-                                    <p className={`text-[10px] font-black leading-none ${filterMissing === 'photo' ? 'text-amber-600' : 'text-amber-600 dark:text-amber-400'}`}>{globalStats.incompleteCount} Tidak Lengkap</p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] font-bold mt-0.5">Foto / NISN / Whatsapp</p>
-                                </div>
-                            </button>
+                            />
                         )}
 
-                        {/* Tren poin minggu ini */}
                         {globalStats.avgPointsLastWeek !== null && (
-                            <div className={`flex items-center gap-3 px-3 py-2 rounded-xl border transition-all shrink-0 ${globalStats.avgPointsLastWeek >= 0 ? 'bg-emerald-500/[0.08] border-emerald-500/20' : 'bg-red-500/[0.08] border-red-500/20'}`}>
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${globalStats.avgPointsLastWeek >= 0 ? 'bg-emerald-500/15' : 'bg-red-500/15'}`}>
-                                    <FontAwesomeIcon icon={globalStats.avgPointsLastWeek >= 0 ? faArrowTrendUp : faArrowTrendDown} className={`text-[10px] ${globalStats.avgPointsLastWeek >= 0 ? 'text-emerald-500' : 'text-red-500'}`} />
-                                </div>
-                                <div className="text-left whitespace-nowrap">
-                                    <p className={`text-[10px] font-black leading-none ${globalStats.avgPointsLastWeek >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                                        Tren {globalStats.avgPointsLastWeek >= 0 ? '▲' : '▼'} {globalStats.avgPointsLastWeek > 0 ? '+' : ''}{globalStats.avgPointsLastWeek} / siswa
-                                    </p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] font-bold mt-0.5">Delta 7 hari</p>
-                                </div>
-                            </div>
+                            <StatChip
+                                icon={globalStats.avgPointsLastWeek >= 0 ? TrendingUp : TrendingDown}
+                                label="Tren 7 hari / siswa"
+                                value={`${globalStats.avgPointsLastWeek > 0 ? '+' : ''}${globalStats.avgPointsLastWeek}`}
+                                color={globalStats.avgPointsLastWeek >= 0 ? 'emerald' : 'rose'}
+                            />
                         )}
+                        </div>
 
-                        {/* Top performer */}
-                        {globalStats.topPerformer && (
-                            <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-indigo-500/[0.08] border border-indigo-500/20 transition-all shrink-0">
-                                <div className="w-7 h-7 rounded-lg bg-indigo-500/15 flex items-center justify-center shrink-0">
-                                    <FontAwesomeIcon icon={faCrown} className="text-indigo-500 text-[10px]" />
-                                </div>
-                                <div className="text-left whitespace-nowrap">
-                                    <p className="text-[10px] font-black text-indigo-500 leading-none truncate max-w-[140px]">{globalStats.topPerformer.name}</p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] font-bold mt-0.5">Top Performer Â· +{globalStats.topPerformer.points}</p>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Kelas rata-rata terendah */}
-                        {globalStats.worstClass && globalStats.worstClass.avg < 0 && (
+                        {/* Panah carousel — hanya muncul saat konten overflow */}
+                        {statsScrollState.left && (
                             <button
-                                onClick={() => { setFilterClass(globalStats.worstClass.id); setFilterClasses([]); setPage(1); setShowAdvancedFilter(true) }}
-                                className={`flex items-center gap-3 px-3 py-2 rounded-xl border transition-all hover:scale-[1.02] active:scale-95 shrink-0 ${filterClass === globalStats.worstClass.id ? 'border-orange-500 bg-orange-500/5 ring-1 ring-orange-500' : 'bg-orange-500/[0.08] border-orange-500/20 hover:bg-orange-500/[0.15]'}`}
+                                type="button"
+                                aria-label="Geser stats ke kiri"
+                                onClick={() => scrollStats(-1)}
+                                className="absolute left-0 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-border bg-surface shadow-sm flex items-center justify-center text-text-muted hover:text-text hover:bg-surface transition-all active:scale-90"
                             >
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${filterClass === globalStats.worstClass.id ? 'bg-orange-500 text-white' : 'bg-orange-500/15'}`}>
-                                    <FontAwesomeIcon icon={faSchool} className="text-orange-500 text-[10px]" />
-                                </div>
-                                <div className="text-left whitespace-nowrap">
-                                    <p className={`text-[10px] font-black leading-none truncate max-w-[140px] ${filterClass === globalStats.worstClass.id ? 'text-orange-600' : 'text-orange-600 dark:text-orange-400'}`}>{globalStats.worstClass.name}</p>
-                                    <p className="text-[9px] text-[var(--color-text-muted)] font-bold mt-0.5">Rata terendah ({globalStats.worstClass.avg})</p>
-                                </div>
+                                <ChevronLeft className="w-4 h-4" />
                             </button>
                         )}
-
+                        {statsScrollState.right && (
+                            <button
+                                type="button"
+                                aria-label="Geser stats ke kanan"
+                                onClick={() => scrollStats(1)}
+                                className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-border bg-surface shadow-sm flex items-center justify-center text-text-muted hover:text-text hover:bg-surface transition-all active:scale-90"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        )}
                     </div>
                 )}
-                {/* ———————————————————————————————————— END INSIGHT ROW ———————————————————————————————————— */}
 
-                {/* Filters & Sort */}
-                <div className="glass rounded-[1.5rem] mb-4 border border-[var(--color-border)] overflow-hidden">
+                {/* Insight strip: highlight terbaik & kelas dengan rata terendah */}
+                {hasInsights && (
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface-alt/50 text-xs">
+                        {globalStats.topPerformer && (
+                            <span className="flex items-center gap-1.5 font-semibold text-text" title={`Poin tertinggi: +${globalStats.topPerformer.points}`}>
+                                <Crown className="w-3.5 h-3.5 text-primary shrink-0" />
+                                Terbaik:
+                                <span className="font-bold max-w-[180px] truncate">{globalStats.topPerformer.name}</span>
+                                <span className="font-bold text-success tabular-nums">+{globalStats.topPerformer.points}</span>
+                            </span>
+                        )}
+                        {globalStats.worstClass && globalStats.worstClass.avg < 0 && (
+                            <button
+                                type="button"
+                                onClick={() => { setFilterClass(globalStats.worstClass.id); setFilterClasses([]); setPage(1); setShowAdvancedFilter(true) }}
+                                className={`flex items-center gap-1.5 font-semibold rounded-lg transition-all active:scale-95 ${filterClass === globalStats.worstClass.id ? 'text-primary ring-1 ring-primary px-2 -mx-2 py-0.5' : 'text-text hover:text-primary'}`}
+                                title="Klik untuk filter kelas ini"
+                            >
+                                <School className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                                Terendah:
+                                <span className="font-bold max-w-[180px] truncate">{globalStats.worstClass.name}</span>
+                                <span className="font-bold text-danger tabular-nums">({globalStats.worstClass.avg})</span>
+                            </button>
+                        )}
+                    </div>
+                )}
 
-                    {/* Row 1: Search + Quick Filters + Action Buttons */}
-                    <div className="flex items-center gap-2 p-2.5 lg:p-3">
-                        {/* Search Bar - Dynamic & Responsive */}
-                        <div className="flex-initial w-full lg:w-[232px] xl:w-[352px] min-w-[120px] transition-all duration-300">
+                {/* Filter + Search + Tabel: satu kartu */}
+                <div className="bg-surface border border-border rounded-xl overflow-hidden">
+
+                    {/* Filter bar */}
+                    <div className="flex flex-col lg:flex-row lg:items-center gap-3 px-3 py-3 border-b border-border">
+                        {/* Tab status */}
+                        <div className="flex items-stretch gap-1 p-1 h-10 rounded-xl bg-surface-alt border border-border overflow-x-auto scrollbar-hide lg:w-fit shrink-0">
+                            {STATUS_TABS.map((f) => {
+                                const on = filterStatus === f.key
+                                return (
+                                    <button
+                                        key={f.key || 'all'}
+                                        onClick={() => { setFilterStatus(f.key); setPage(1) }}
+                                        className={`h-full px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${on ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text'}`}
+                                    >
+                                        {f.label}
+                                    </button>
+                                )
+                            })}
+                        </div>
+
+                        {/* Gender */}
+                        <div className="flex items-stretch gap-1 p-1 h-10 rounded-xl bg-surface-alt border border-border lg:w-fit shrink-0">
+                            {[
+                                { id: 'L', label: 'Putra', icon: MarsIcon },
+                                { id: 'P', label: 'Putri', icon: VenusIcon },
+                            ].map((g) => {
+                                const on = filterGender === g.id
+                                return (
+                                    <button
+                                        key={g.id}
+                                        onClick={() => { setFilterGender(on ? '' : g.id); setPage(1) }}
+                                        className={`h-full px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 ${on ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text'}`}
+                                    >
+                                        <g.icon className="w-3.5 h-3.5" />
+                                        {g.label}
+                                    </button>
+                                )
+                            })}
+                        </div>
+
+                        {/* Search */}
+                        <div className="flex-1 min-w-[180px] [&_input]:h-10">
                             <DebouncedSearchInput
                                 searchQuery={searchQuery}
                                 onSearch={handleSearchChange}
@@ -1008,718 +1129,374 @@ export default function StudentsPage() {
                             />
                         </div>
 
-                        {/* Quick Filter Chips - Desktop Only */}
-                        <div className="hidden lg:flex flex-1 items-center gap-2 overflow-x-auto scrollbar-hide py-0.5 min-w-0 pr-8 h-full [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
-                            <div className="h-4 w-px bg-[var(--color-border)] mx-1 hidden lg:block" />
-
-                            {/* Group 1: Status */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                {[
-                                    { id: '', label: 'Semua', icon: faUsers },
-                                    { id: 'aktif', label: 'Aktif', icon: faCheckCircle },
-                                    { id: 'lulus', label: 'Lulus', icon: faGraduationCap },
-                                ].map((s) => (
-                                    <button
-                                        key={s.id}
-                                        onClick={() => setFilterStatus(s.id)}
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${filterStatus === s.id
-                                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
-                                            : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/5 hover:text-[var(--color-primary)]'
-                                            }`}
-                                    >
-                                        <FontAwesomeIcon icon={s.icon} className={`text-[10px] ${filterStatus === s.id ? 'opacity-100' : 'opacity-30'}`} />
-                                        {s.label}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Separator */}
-                            <div className="h-4 w-px bg-[var(--color-border)] mx-1 shrink-0" />
-
-                            {/* Group 2: Gender */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                {[
-                                    { id: 'L', label: 'Putra', icon: faMars, activeCls: 'bg-blue-500 border-blue-500' },
-                                    { id: 'P', label: 'Putri', icon: faVenus, activeCls: 'bg-pink-500 border-pink-500' },
-                                ].map((g) => (
-                                    <button
-                                        key={g.id}
-                                        onClick={() => setFilterGender(filterGender === g.id ? '' : g.id)}
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${filterGender === g.id
-                                            ? `${g.activeCls} text-white`
-                                            : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/5 hover:text-[var(--color-primary)]'
-                                            }`}
-                                    >
-                                        <FontAwesomeIcon icon={g.icon} className={`text-[10px] ${filterGender === g.id ? 'opacity-100' : 'opacity-30'}`} />
-                                        {g.label}
-                                    </button>
-                                ))}
-                            </div>
-                            {/* Group 3: Quick Sort */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                    onClick={() => setSortBy(sortBy === 'name' ? '-name' : 'name')}
-                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${sortBy.includes('name')
-                                        ? 'bg-amber-500 border-amber-500 text-white'
-                                        : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-amber-500/30 hover:bg-amber-500/5 hover:text-amber-600'
-                                        }`}
-                                >
-                                    <FontAwesomeIcon icon={faSortAlphaDown} className={`text-[10px] ${sortBy.includes('name') ? 'opacity-100' : 'opacity-30'}`} />
-                                    Nama {sortBy === 'name' ? 'A-Z' : 'Z-A'}
-                                </button>
-                                <button
-                                    onClick={() => setSortBy(sortBy === '-points' ? 'points' : '-points')}
-                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${sortBy.includes('points')
-                                        ? 'bg-emerald-500 border-emerald-500 text-white'
-                                        : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-500/30 hover:bg-emerald-500/5 hover:text-emerald-600'
-                                        }`}
-                                >
-                                    <FontAwesomeIcon icon={faArrowUp91} className={`text-[10px] ${sortBy.includes('points') ? 'opacity-100' : 'opacity-30'}`} />
-                                    {sortBy === '-points' ? 'Poin Tertinggi' : 'Poin Terendah'}
-                                </button>
-                            </div>
-                        </div>
-
-
-                        {/* Dedicated Divider for Enterprise Look */}
-                        <div className="hidden lg:block w-px h-4 bg-[var(--color-border)] mx-2 shrink-0" />
-
-                        {/* Action Buttons: Always visible, grouped nicely on mobile */}
-                        <div className="flex items-center justify-end gap-2 shrink-0 lg:ml-auto">
+                        {/* Pilih + filter lanjutan */}
+                        <div className="flex items-center gap-2 shrink-0">
                             <button
                                 onClick={toggleSelectAll}
-                                className={`h-9 px-3 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2 ${selectedStudentIds.length > 0 ? 'bg-indigo-500 border-indigo-500 text-white' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'} `}
-                                title="Pilih Semua / Batal"
+                                className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-all active:scale-95 flex items-center justify-center gap-1.5 ${selectedStudentIds.length > 0 ? 'bg-primary border-primary text-white' : 'border-border text-text-muted hover:text-text hover:bg-surface-alt'}`}
+                                title="Pilih Semua / Batal (Ctrl A)"
                             >
-                                <FontAwesomeIcon icon={selectedStudentIds.length > 0 ? faCheckDouble : faSquareCheck} />
-                                <span className="hidden xs:inline">{selectedStudentIds.length > 0 ? 'Terpilih' : 'Pilih'}</span>
+                                {selectedStudentIds.length > 0 ? <CheckCheck className="w-4 h-4" /> : <SquareCheck className="w-4 h-4" />}
+                                <span className="hidden sm:inline">{selectedStudentIds.length > 0 ? 'Terpilih' : 'Pilih'}</span>
                                 {selectedStudentIds.length > 0 && (
-                                    <span className="w-4 h-4 rounded-full bg-white/20 text-white text-[9px] font-black flex items-center justify-center">
-                                        {selectedStudentIds.length}
-                                    </span>
+                                    <span className="px-1.5 rounded-full bg-white/20 text-white tabular-nums">{selectedStudentIds.length}</span>
                                 )}
                             </button>
 
                             {canAdvancedFilter && (
                                 <button
                                     onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}
-                                    className={`h-9 px-3 sm:px-4 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2 ${showAdvancedFilter || activeFilterCount > 0 ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/30' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'} `}
+                                    className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-all active:scale-95 flex items-center justify-center gap-1.5 ${showAdvancedFilter || activeFilterCount > 0 ? 'bg-primary border-primary text-white' : 'border-border text-text-muted hover:text-text hover:bg-surface-alt'}`}
+                                    title="Filter lanjutan (Ctrl F)"
                                 >
-                                    <FontAwesomeIcon icon={faSliders} />
-                                    <span className="hidden xs:inline">Lainnya</span>
+                                    <SlidersHorizontal className="w-4 h-4" />
+                                    <span className="hidden sm:inline">Lainnya</span>
                                     {activeFilterCount > 0 && (
-                                        <span className="w-4 h-4 rounded-full bg-white/30 text-white text-[9px] font-black flex items-center justify-center">
-                                            {activeFilterCount}
-                                        </span>
+                                        <span className="px-1.5 rounded-full bg-white/20 text-white tabular-nums">{activeFilterCount}</span>
                                     )}
                                 </button>
                             )}
                         </div>
                     </div>
 
-
                     {/* Active Filter Chips */}
                     {(searchQuery || filterClass || filterGender || filterStatus || filterTag || filterMissing || filterPointMode) && (
-                        <div className="px-3 pb-3 -mt-1">
+                        <div className="px-3 py-3 border-b border-border">
                             <div className="flex flex-wrap gap-2">
                                 {searchQuery && (
                                     <button type="button" onClick={() => setSearchQuery('')}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-[10px] font-black text-[var(--color-text)]" title="Hapus pencarian">
-                                        <FontAwesomeIcon icon={faSearch} className="text-[10px] opacity-60" />
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-xs font-bold text-[var(--color-text)]" title="Hapus pencarian">
+                                        <Search className="w-4 h-4 opacity-60" />
                                         <span className="max-w-[180px] truncate">"{searchQuery}"</span>
-                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500 transition-colors">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-danger transition-colors">
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterClass && (
                                     <button type="button" onClick={() => { setFilterClass(''); setFilterClasses([]) }}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-[10px] font-black text-[var(--color-primary)]" title="Hapus filter kelas">
-                                        <FontAwesomeIcon icon={faSchool} className="text-[10px] opacity-70" />
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-xs font-bold text-[var(--color-primary)]" title="Hapus filter kelas">
+                                        <School className="w-4 h-4 opacity-70" />
                                         {classesList.find(c => c.id === filterClass)?.name || 'Kelas'}
                                         <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-[var(--color-primary)]/20 flex items-center justify-center text-[var(--color-primary)] opacity-70 group-hover:opacity-100 transition-opacity">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterGender && (
                                     <button type="button" onClick={() => setFilterGender('')}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-[10px] font-black text-[var(--color-text)]" title="Hapus filter gender">
-                                        <FontAwesomeIcon icon={filterGender === 'L' ? faMars : faVenus} className="text-[10px] opacity-70" />
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-xs font-bold text-[var(--color-text)]" title="Hapus filter gender">
+                                        {filterGender === 'L' ? <MarsIcon className="w-4 h-4 opacity-70" /> : <VenusIcon className="w-4 h-4 opacity-70" />}
                                         Gender: {filterGender === 'L' ? 'Putra' : 'Putri'}
-                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-red-500 transition-colors">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                        <span className="w-5 h-5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] group-hover:text-danger transition-colors">
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterStatus && (
                                     <button type="button" onClick={() => setFilterStatus('')}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[10px] font-black text-amber-600" title="Hapus filter status">
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-warning/20 bg-warning/10 text-xs font-bold text-warning" title="Hapus filter status">
                                         Status: {(filterStatus?.charAt(0).toUpperCase() || '') + (filterStatus?.slice(1) || '')}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-amber-500/20 flex items-center justify-center text-amber-600 opacity-70 group-hover:opacity-100 transition-opacity">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-warning/20 flex items-center justify-center text-warning opacity-70 group-hover:opacity-100 transition-opacity">
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterTag && (
                                     <button type="button" onClick={() => setFilterTag('')}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-[10px] font-black text-indigo-600" title="Hapus filter label">
-                                        <FontAwesomeIcon icon={faTags} className="text-[10px] opacity-70" />
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-primary/20 bg-primary/10 text-xs font-bold text-primary" title="Hapus filter label">
+                                        <Tags className="w-4 h-4 opacity-70" />
                                         {filterTag}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-indigo-500/20 flex items-center justify-center text-indigo-600 opacity-70 group-hover:opacity-100 transition-opacity">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-primary/20 flex items-center justify-center text-primary opacity-70 group-hover:opacity-100 transition-opacity">
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterMissing && (
                                     <button type="button" onClick={() => setFilterMissing('')}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-orange-500/20 bg-orange-500/10 text-[10px] font-black text-orange-600" title="Hapus filter data hilang">
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-orange-500/20 bg-orange-500/10 text-xs font-bold text-orange-600" title="Hapus filter data hilang">
                                         {filterMissing === 'photo' ? 'Foto Kosong' : filterMissing === 'wa' ? 'Tanpa WA' : filterMissing === 'all' ? 'Data Tidak Lengkap' : filterMissing}
                                         <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-orange-500/20 flex items-center justify-center text-orange-600 opacity-70 group-hover:opacity-100 transition-opacity">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 {filterPointMode && (
                                     <button type="button" onClick={() => { setFilterPointMode(''); setFilterPointMin(''); setFilterPointMax('') }}
-                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-[10px] font-black text-emerald-600" title="Hapus filter poin">
+                                        className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-success/20 bg-success/10 text-xs font-bold text-success" title="Hapus filter poin">
                                         Poin: {filterPointMode === 'risk' ? 'Risiko' : filterPointMode === 'positive' ? 'Positif' : filterPointMode === 'custom' ? `${filterPointMin || '∞'}—${filterPointMax || '∞'}` : filterPointMode}
-                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-emerald-500/20 flex items-center justify-center text-emerald-600 opacity-70 group-hover:opacity-100 transition-opacity">
-                                            <FontAwesomeIcon icon={faXmark} className="text-[10px]" />
+                                        <span className="w-5 h-5 rounded-lg bg-white/70 dark:bg-[var(--color-surface)] border border-success/20 flex items-center justify-center text-success opacity-70 group-hover:opacity-100 transition-opacity">
+                                            <X className="w-4 h-4" />
                                         </span>
                                     </button>
                                 )}
                                 <button type="button" onClick={resetAllFilters}
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-500/20 bg-red-500/5 text-[10px] font-black text-red-600" title="Reset semua filter">
-                                    <FontAwesomeIcon icon={faRotateLeft} className="text-[10px]" />
+                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-danger/20 bg-danger/5 text-xs font-bold text-danger" title="Reset semua filter">
+                                    <RotateCcw className="w-4 h-4" />
                                     Reset semua
                                 </button>
                             </div>
                         </div>
                     )}
 
-                    {/* Row 2: Expandable filter panel */}
+                    {/* Filter lanjutan: satu baris ramping, scroll horizontal di layar sempit */}
                     {showAdvancedFilter && (
-                        <div className="border-t border-[var(--color-border)] p-3.5 bg-[var(--color-surface-alt)]/60 backdrop-blur-md animate-in fade-in slide-in-from-top-2">
-                            {/* Header Panel with Standardized "Vertical Bar" Pattern */}
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-1 h-3.5 bg-indigo-500 rounded-full" />
-                                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 flex items-center gap-2">
-                                        <FontAwesomeIcon icon={faSliders} className="text-[9px] opacity-60" />
-                                        Filter Lanjutan
-                                    </span>
-                                </div>
-                                <button
-                                    onClick={resetAllFilters}
-                                    className="text-[9px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 border border-transparent hover:border-red-100"
-                                >
-                                    <FontAwesomeIcon icon={faRotateLeft} className="text-[9px]" />
-                                    Reset Semua Filter
-                                </button>
-                            </div>
+                        <div className="border-b border-border px-3 py-2 bg-surface-alt/40 animate-in fade-in slide-in-from-top-2">
+                            <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide flex-1 min-w-0">
+                                <RichSelect
+                                    value={filterClass}
+                                    onChange={(val) => { setFilterClass(val); setFilterClasses([]); setPage(1) }}
+                                    options={classesList.map(c => ({ id: c.id, name: c.name }))}
+                                    extraOption={{ id: '', name: 'Semua Kelas' }}
+                                    placeholder="Semua Kelas"
+                                    icon={School}
+                                    small
+                                    searchable
+                                    className="shrink-0 w-44"
+                                />
+                                <RichSelect
+                                    value={sortBy}
+                                    onChange={(val) => setSortBy(val)}
+                                    options={SortOptions.map(opt => ({ id: opt.value, name: opt.label }))}
+                                    icon={ArrowDownAZ}
+                                    small
+                                    className="shrink-0 w-40"
+                                />
+                                <RichSelect
+                                    value={filterPointMode}
+                                    onChange={(val) => { setFilterPointMode(val); setFilterPointMin(''); setFilterPointMax(''); setPage(1) }}
+                                    options={[
+                                        { id: '', name: 'Semua Poin' },
+                                        { id: 'risk', name: 'Berisiko (poin −)' },
+                                        { id: 'positive', name: 'Poin Positif' },
+                                    ]}
+                                    icon={Trophy}
+                                    small
+                                    className="shrink-0 w-40"
+                                />
+                                <RichSelect
+                                    value={filterMissing}
+                                    onChange={(val) => { setFilterMissing(val); setPage(1) }}
+                                    options={[
+                                        { id: '', name: 'Semua Data' },
+                                        { id: 'photo', name: 'Tanpa Foto' },
+                                        { id: 'wa', name: 'Tanpa WA' },
+                                    ]}
+                                    icon={CircleAlert}
+                                    small
+                                    className="shrink-0 w-40"
+                                />
 
-                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-3 gap-y-3 mb-3">
-                                {/* Kelas */}
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Kelas</label>
-                                    <RichSelect
-                                        value={filterClass}
-                                        onChange={(val) => { setFilterClass(val); setFilterClasses([]); setPage(1) }}
-                                        options={classesList.map(c => ({ id: c.id, name: c.name }))}
-                                        placeholder="Semua Kelas"
-                                        small
-                                        searchable
-                                    />
-                                </div>
-
-                                {/* Gender */}
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Gender</label>
-                                    <RichSelect
-                                        value={filterGender}
-                                        onChange={(val) => { setFilterGender(val); setPage(1) }}
-                                        options={[
-                                            { id: '', name: 'Semua' },
-                                            { id: 'L', name: 'Putra' },
-                                            { id: 'P', name: 'Putri' },
-                                        ]}
-                                        placeholder="Semua"
-                                        small
-                                    />
-                                </div>
-
-                                {/* Status */}
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Status</label>
-                                    <RichSelect
-                                        value={filterStatus}
-                                        onChange={(val) => { setFilterStatus(val); setPage(1) }}
-                                        options={[
-                                            { id: '', name: 'Semua Status' },
-                                            { id: 'aktif', name: 'Aktif' },
-                                            { id: 'lulus', name: 'Lulus' },
-                                            { id: 'pindah', name: 'Pindah' },
-                                            { id: 'keluar', name: 'Keluar' },
-                                        ]}
-                                        placeholder="Semua Status"
-                                        small
-                                    />
                                 </div>
 
-                                {/* Label/Tag */}
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Label</label>
-                                    <RichSelect
-                                        value={filterTag}
-                                        onChange={(val) => { setFilterTag(val); setPage(1) }}
-                                        options={Array.from(new Set([...AvailableTags, ...allUsedTags])).sort().map(t => ({ id: t, name: t }))}
-                                        placeholder="Semua Label"
-                                        small
-                                        searchable
-                                    />
-                                </div>
-
-                                {/* Urutkan */}
-                                <div className="col-span-1">
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Urutkan</label>
-                                    <RichSelect
-                                        value={sortBy}
-                                        onChange={(val) => setSortBy(val)}
-                                        options={SortOptions.map(opt => ({ id: opt.value, name: opt.label }))}
-                                        small
-                                    />
-                                </div>
-
-                                {/* Custom Poin Range */}
-                                <div className="col-span-1">
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Rentang Poin (Min - Max)</label>
-                                    <div className="flex items-center gap-2">
-                                        <input
-                                            type="number"
-                                            value={filterPointMin}
-                                            onChange={(e) => { setFilterPointMin(e.target.value); setFilterPointMode(e.target.value || filterPointMax ? 'custom' : ''); setPage(1) }}
-                                            placeholder="Min"
-                                            className="input-field h-8 sm:h-9 text-[11px] sm:text-xs w-full rounded-lg sm:rounded-xl border-[var(--color-border)] bg-[var(--color-surface)] focus:border-[var(--color-primary)] px-2.5"
-                                        />
-                                        <span className="text-[10px] text-[var(--color-text-muted)] font-black">-</span>
-                                        <input
-                                            type="number"
-                                            value={filterPointMax}
-                                            onChange={(e) => { setFilterPointMax(e.target.value); setFilterPointMode(filterPointMin || e.target.value ? 'custom' : ''); setPage(1) }}
-                                            placeholder="Max"
-                                            className="input-field h-8 sm:h-9 text-[11px] sm:text-xs w-full rounded-lg sm:rounded-xl border-[var(--color-border)] bg-[var(--color-surface)] focus:border-[var(--color-primary)] px-2.5"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Preset Poin - Inline with Rentang */}
-                                <div className="col-span-2 lg:col-span-1">
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Preset Poin</label>
-                                    <div className="flex items-center gap-1.5">
-                                        {[
-                                            { value: '', label: 'Semua', icon: null },
-                                            { value: 'risk', label: 'Risiko', icon: faTriangleExclamation },
-                                            { value: 'positive', label: 'Positif', icon: faCheck },
-                                        ].map(opt => (
-                                            <button key={opt.value} type="button"
-                                                onClick={() => { setFilterPointMode(opt.value); setFilterPointMin(''); setFilterPointMax(''); setPage(1) }}
-                                                className={`h-8 px-2.5 rounded-lg text-[9px] font-black uppercase border transition-all flex items-center justify-center gap-1.5 shrink-0 ${filterPointMode === opt.value && opt.value !== '' ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-sm' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] bg-[var(--color-surface)]'}`}
-                                            >
-                                                {opt.icon && <FontAwesomeIcon icon={opt.icon} className="text-[9px]" />}
-                                                {opt.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Desktop Only: Quick Menu & Actions Relocation */}
-                                <div className="hidden lg:block lg:col-span-3 pl-4 ml-4 border-l border-[var(--color-border)]/30">
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">Menu Cepat & Aksi</label>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                            {[
-                                                { label: 'Semua', icon: faUsers, active: !filterMissing && sortBy !== 'created_at' && sortBy !== 'total_points_desc', onClick: () => { setFilterMissing(''); setSortBy('name_asc'); } },
-                                                { label: 'Foto Kosong', icon: faImage, active: filterMissing === 'photo', onClick: () => { setFilterMissing('photo'); setPage(1); } },
-                                                { label: 'Tanpa WA', icon: faWhatsapp, active: filterMissing === 'wa', onClick: () => { setFilterMissing('wa'); setPage(1); } },
-                                                { label: 'Top Performer', icon: faTrophy, active: sortBy === 'total_points_desc', onClick: () => { setSortBy('total_points_desc'); setPage(1); } },
-                                                { label: 'Siswa Baru', icon: faPlus, active: sortBy === 'created_at', onClick: () => { setSortBy('created_at'); setPage(1); } },
-                                            ].map((s, i) => (
-                                                <button key={i} onClick={s.onClick}
-                                                    className={`h-8 px-2.5 rounded-lg border flex items-center gap-2 transition-all ${s.active ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-sm' : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'}`}>
-                                                    <FontAwesomeIcon icon={s.icon} className="text-[9px]" />
-                                                    <span className="text-[9px] font-black uppercase tracking-widest whitespace-nowrap">{s.label}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            {activeFilterCount > 0 && (
-                                                <button
-                                                    onClick={async () => {
-                                                        try {
-                                                            const XLSX = await import('xlsx')
-                                                            const rows = await fetchFilteredForExport()
-                                                            const ws = XLSX.utils.json_to_sheet(rows)
-                                                            const wb = XLSX.utils.book_new()
-                                                            XLSX.utils.book_append_sheet(wb, ws, 'Filter')
-                                                            const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' })
-                                                            const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-                                                            downloadBlob(blob, `export_filter_${new Date().toISOString().slice(0, 10)}.xlsx`)
-                                                            addToast(`${rows.length} baris berhasil diekspor sebagai Excel`, 'success')
-                                                        } catch { addToast('Gagal export', 'error') }
-                                                    }}
-                                                    className="h-8 px-3 rounded-lg bg-teal-500/10 text-teal-600 hover:bg-teal-500 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 border border-teal-500/20"
-                                                >
-                                                    <FontAwesomeIcon icon={faDownload} className="text-[8px]" />
-                                                    Export
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={() => setShowAdvancedFilter(false)}
-                                                className="h-8 px-3 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] text-[9px] font-black uppercase tracking-widest text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
-                                            >
-                                                Tutup Panel
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Mobile/Tablet Only: Data Needs Presets - Separate row */}
-                            <div className="lg:hidden pt-3 border-t border-[var(--color-border)]/30 mt-1">
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mr-2">Cepat:</span>
-                                        {[
-                                            { label: 'Semua', icon: faUsers, active: !filterMissing && sortBy !== 'created_at' && sortBy !== 'total_points_desc', onClick: () => { setFilterMissing(''); setSortBy('name_asc'); } },
-                                            { label: 'Foto Kosong', icon: faImage, active: filterMissing === 'photo', onClick: () => { setFilterMissing('photo'); setPage(1); } },
-                                            { label: 'Tanpa WA', icon: faWhatsapp, active: filterMissing === 'wa', onClick: () => { setFilterMissing('wa'); setPage(1); } },
-                                            { label: 'Top Performer', icon: faTrophy, active: sortBy === 'total_points_desc', onClick: () => { setSortBy('total_points_desc'); setPage(1); } },
-                                            { label: 'Siswa Baru', icon: faPlus, active: sortBy === 'created_at', onClick: () => { setSortBy('created_at'); setPage(1); } },
-                                        ].map((s, i) => (
-                                            <button key={i} onClick={s.onClick}
-                                                className={`h-7 px-2.5 rounded-lg border flex items-center gap-2 transition-all ${s.active ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-sm' : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)]'}`}>
-                                                <FontAwesomeIcon icon={s.icon} className="text-[9px]" />
-                                                <span className="text-[9px] font-black uppercase tracking-widest whitespace-nowrap">{s.label}</span>
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    <div className="flex items-center gap-2">
-                                        {activeFilterCount > 0 && (
-                                            <button
-                                                onClick={async () => {
-                                                    try {
-                                                        const XLSX = await import('xlsx')
-                                                        const rows = await fetchFilteredForExport()
-                                                        const ws = XLSX.utils.json_to_sheet(rows)
-                                                        const wb = XLSX.utils.book_new()
-                                                        XLSX.utils.book_append_sheet(wb, ws, 'Filter')
-                                                        const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' })
-                                                        const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-                                                        downloadBlob(blob, `export_filter_${new Date().toISOString().slice(0, 10)}.xlsx`)
-                                                        addToast(`${rows.length} baris berhasil diekspor sebagai Excel`, 'success')
-                                                    } catch { addToast('Gagal export', 'error') }
-                                                }}
-                                                className="h-7 px-3 rounded-lg bg-teal-500/10 text-teal-600 hover:bg-teal-500 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 border border-teal-500/20"
-                                            >
-                                                <FontAwesomeIcon icon={faDownload} className="text-[8px]" />
-                                                Export
-                                            </button>
-                                        )}
-                                        <button
-                                            onClick={() => setShowAdvancedFilter(false)}
-                                            className="h-7 px-3 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] text-[9px] font-black uppercase tracking-widest text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] transition-all"
-                                        >
-                                            Tutup Panel
-                                        </button>
-                                    </div>
+                                <div className="flex items-center gap-1.5 pl-1 shrink-0">
+                                    <button
+                                        onClick={resetAllFilters}
+                                        title="Reset semua filter (X)"
+                                        className="h-8 w-8 rounded-lg text-danger hover:bg-danger/10 transition-colors flex items-center justify-center"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        onClick={() => setShowAdvancedFilter(false)}
+                                        title="Tutup filter lanjutan (Ctrl F)"
+                                        className="h-8 w-8 rounded-lg border border-border bg-surface text-text-muted hover:text-text transition-colors flex items-center justify-center"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     )}
-                </div>
 
-                {/* Removed: Smart Presets - SaaS Navigation Style */}
-                {loading ? (
-                    <div className="glass rounded-[1.5rem] border border-[var(--color-border)] overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-[var(--color-surface-alt)]">
-                                    <tr className="text-left text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
-                                        <th className="px-6 py-4 w-10"></th>
-                                        <th className="px-6 py-4">Siswa</th>
-                                        <th className="px-6 py-4 text-center">Gender</th>
-                                        <th className="px-6 py-4 text-center">Kelas</th>
-                                        <th className="px-6 py-4 text-center">Poin</th>
-                                        <th className="px-6 py-4 text-center">Lap. Terakhir</th>
-                                        <th className="px-6 py-4 text-center">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {Array.from({ length: 8 }).map((_, i) => (
-                                        <tr key={i} className="border-t border-[var(--color-border)]">
-                                            <td className="px-6 py-4"><div className="w-4 h-4 rounded bg-[var(--color-border)] animate-pulse" /></td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-full bg-[var(--color-border)] animate-pulse shrink-0" />
-                                                    <div className="space-y-2">
-                                                        <div className="h-3 w-32 rounded bg-[var(--color-border)] animate-pulse" />
-                                                        <div className="h-2 w-24 rounded bg-[var(--color-border)] animate-pulse opacity-60" />
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4"><div className="w-8 h-8 rounded-lg bg-[var(--color-border)] animate-pulse mx-auto" /></td>
-                                            <td className="px-6 py-4"><div className="h-5 w-20 rounded-md bg-[var(--color-border)] animate-pulse mx-auto" /></td>
-                                            <td className="px-6 py-4"><div className="h-4 w-10 rounded bg-[var(--color-border)] animate-pulse mx-auto" /></td>
-                                            <td className="px-6 py-4"><div className="h-4 w-20 rounded bg-[var(--color-border)] animate-pulse mx-auto" /></td>
-                                            <td className="px-6 py-4"><div className="h-7 w-28 rounded-lg bg-[var(--color-border)] animate-pulse ml-auto" /></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                ) : (
-                    <div>
-                        <div className="glass rounded-[1.5rem] border border-[var(--color-border)] overflow-hidden">
-                            {/* Desktop View */}
+                    {/* Daftar siswa */}
+                    {initialLoading && !isMobile ? (
+                        <StudentTableSkeleton rows={8} />
+                    ) : (
+                        <div className={`transition-opacity duration-200 ${loading ? 'opacity-60' : ''}`}>
+                            {/* Desktop: tabel ringkas */}
                             {!isMobile && (
                                 <div className="hidden md:block overflow-x-auto">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-[var(--color-surface-alt)] sticky top-0 z-10">
-                                            <tr className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
-                                                <th className="px-4 py-4 text-center w-12">
+                                    <table className="w-full text-left">
+                                        <thead>
+                                            <tr className="border-b border-border bg-surface-alt/60">
+                                                <th className={`${TH} w-10`}>
                                                     <input
                                                         type="checkbox"
-                                                        checked={selectedStudentIds.length === students.length && students.length > 0}
+                                                        checked={allOnPageSelected}
                                                         onChange={toggleSelectAll}
-                                                        className="w-4 h-4 rounded border-[var(--color-border)] text-[var(--color-primary)] focus:ring-[var(--color-primary)] accent-[var(--color-primary)] cursor-pointer shrink-0"
+                                                        aria-label="Pilih semua di halaman ini"
+                                                        className="w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer"
                                                     />
                                                 </th>
-                                                <th className="px-4 py-4 text-left min-w-[250px]">Siswa</th>
-
-                                                {visibleColumns.gender && (
-                                                    <th className="px-4 py-4 text-center w-20">Gender</th>
-                                                )}
-                                                {visibleColumns.kelas && (
-                                                    <th className="px-4 py-4 text-center w-44">Kelas</th>
-                                                )}
-                                                {visibleColumns.status && (
-                                                    <th className="px-4 py-4 text-center w-32">Status</th>
-                                                )}
-                                                {visibleColumns.poin && (
-                                                    <th className="px-4 py-4 text-center w-28">Poin</th>
-                                                )}
-                                                {visibleColumns.last_report && (
-                                                    <th className="px-4 py-4 text-center w-32 whitespace-nowrap">Lap. Terakhir</th>
-                                                )}
-                                                {visibleColumns.profil && (
-                                                    <th className="px-4 py-4 text-center w-32">Profil</th>
-                                                )}
-                                                {visibleColumns.tags && (
-                                                    <th className="px-4 py-4 text-center w-28">Label</th>
-                                                )}
-
-                                                {/* COLUMN TOGGLE BUTTON —” di dalam header Aksi */}
-                                                <th className="px-4 py-4 text-center pr-4 relative w-[280px]">
-                                                    <div className="flex items-center justify-center">
-                                                        {visibleColumns.aksi && <span>Aksi</span>}
-                                                    </div>
-
-                                                    {/* Toggle Button —” absolute kanan, seperti checkbox di kiri */}
-                                                    <div className="absolute right-6 top-1/2 -translate-y-1/2" ref={colMenuRef}>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                const rect = e.currentTarget.getBoundingClientRect()
-                                                                const menuHeight = 220
-                                                                const spaceBelow = window.innerHeight - rect.bottom
-                                                                const showUp = spaceBelow < menuHeight && rect.top > menuHeight
-                                                                setColMenuPos({
-                                                                    top: showUp ? (rect.top + window.scrollY - menuHeight - 8) : (rect.bottom + window.scrollY + 8),
-                                                                    right: window.innerWidth - rect.right - window.scrollX,
-                                                                    showUp
-                                                                })
-                                                                setIsColMenuOpen(p => !p)
-                                                            }}
-                                                            title="Atur kolom"
-                                                            className={`w-6 h-6 rounded-md flex items-center justify-center transition-all
-                                ${isColMenuOpen
-                                                                    ? 'bg-[var(--color-primary)] text-white'
-                                                                    : 'bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'
-                                                                }`}
-                                                        >
-                                                            <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor">
-                                                                <rect x="0" y="0" width="5" height="5" rx="1" />
-                                                                <rect x="7" y="0" width="5" height="5" rx="1" />
-                                                                <rect x="0" y="7" width="5" height="5" rx="1" />
-                                                                <rect x="7" y="7" width="5" height="5" rx="1" />
-                                                            </svg>
-                                                        </button>
-
-                                                        {/* Dropdown Menu —” Portal agar tidak ter-clip oleh overflow tabel */}
-                                                        {isColMenuOpen && createPortal(
-                                                            <div
-                                                                id="portal-column-menu"
-                                                                onMouseDown={(e) => e.stopPropagation()}
-                                                                className={`absolute z-[9999] w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl shadow-black/10 p-2 space-y-0.5 animate-in fade-in zoom-in-95 ${colMenuPos.showUp ? 'slide-in-from-bottom-2' : 'slide-in-from-top-2'}`}
-                                                                style={{ top: colMenuPos.top, right: colMenuPos.right }}
-                                                            >
-                                                                <p className="text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] px-3 py-2">
-                                                                    Tampilkan Kolom
-                                                                </p>
-                                                                {[
-                                                                    { key: 'gender', label: 'Gender' },
-                                                                    { key: 'kelas', label: 'Kelas' },
-                                                                    { key: 'status', label: 'Status' },
-                                                                    { key: 'poin', label: 'Poin' },
-                                                                    { key: 'last_report', label: 'Lap. Terakhir' },
-                                                                    { key: 'profil', label: 'Profil' },
-                                                                    { key: 'tags', label: 'Label' },
-                                                                    { key: 'aksi', label: 'Aksi' },
-                                                                ].map(({ key, label }) => (
-                                                                    <button
-                                                                        key={key}
-                                                                        onClick={() => toggleColumn(key)}
-                                                                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[var(--color-surface-alt)] transition-all group text-left"
-                                                                    >
-                                                                        <span className="text-[11px] font-bold text-[var(--color-text)] group-hover:text-[var(--color-primary)] transition-colors">{label}</span>
-                                                                        <div className={`w-8 h-4.5 rounded-full transition-all flex items-center px-0.5 ${visibleColumns[key] ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-border)]'}`}>
-                                                                            <div className={`w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-all ${visibleColumns[key] ? 'translate-x-[14px]' : 'translate-x-0'}`} />
-                                                                        </div>
-                                                                    </button>
-                                                                ))}
-                                                            </div>,
-                                                            getPortalContainer('portal-column-menu')
-                                                        )}
-                                                    </div>
-                                                </th>
+                                                <th className={TH}>Siswa</th>
+                                                <th className={TH}>Kelas</th>
+                                                <th className={`${TH} hidden lg:table-cell`}>Status</th>
+                                                <th className={`${TH} hidden lg:table-cell`}>Poin</th>
+                                                <th className={TH}><div className="flex justify-end">Aksi</div></th>
                                             </tr>
                                         </thead>
-                                        <tbody>
-                                            {loading ? (
-                                                Array.from({ length: 10 }).map((_, i) => (
-                                                    <StudentSkeletonRow key={i} />
-                                                ))
-                                            ) : students.length === 0 ? (
+                                        <tbody className="divide-y divide-border">
+                                            {students.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={9} className="px-6 py-20">
+                                                    <td colSpan={6} className="p-4">
                                                         <EmptyState
                                                             variant="plain"
-                                                            icon={activeFilterCount > 0 || searchQuery ? faSearch : faUsers}
-                                                            title={activeFilterCount > 0 || searchQuery ? "Pencarian Tidak Ditemukan" : "Belum Ada Data Siswa"}
+                                                            color="slate"
+                                                            icon={activeFilterCount > 0 || searchQuery ? Search : Users}
+                                                            title={activeFilterCount > 0 || searchQuery ? 'Tidak ada siswa yang cocok' : 'Belum ada data siswa'}
                                                             description={activeFilterCount > 0 || searchQuery
-                                                                ? "Maaf, kami tidak menemukan data siswa dengan kriteria tersebut. Coba ubah kata kunci atau reset filter."
-                                                                : "Database siswa Anda masih kosong. Mulai tambahkan siswa baru atau import data untuk mulai mengelola."
-                                                            }
+                                                                ? 'Coba ganti filter atau kata kunci pencarian.'
+                                                                : "Klik 'Tambah Siswa' untuk menambahkan data baru"}
                                                             action={
-                                                                activeFilterCount > 0 || searchQuery ? (
+                                                                (activeFilterCount > 0 || searchQuery) && (
                                                                     <button
                                                                         type="button"
                                                                         onClick={resetAllFilters}
-                                                                        className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border border-[var(--color-border)] hover:bg-[var(--color-surface-alt)] transition"
+                                                                        className="h-8 px-4 rounded-xl border border-border text-xs font-bold text-text-muted hover:text-text transition-all"
                                                                     >
-                                                                        Reset Semua Filter
-                                                                    </button>
-                                                                ) : (
-                                                                    <button
-                                                                        onClick={() => { setIsModalOpen(true); setActiveModal('add'); }}
-                                                                        className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/20 hover:scale-105 transition-all flex items-center gap-2"
-                                                                    >
-                                                                        <FontAwesomeIcon icon={faPlus} />
-                                                                        Tambah Siswa Pertama
+                                                                        Reset Filter
                                                                     </button>
                                                                 )
                                                             }
                                                         />
                                                     </td>
                                                 </tr>
-                                            ) : (
-                                                students.map((student) => (
-                                                    <StudentRow
+                                            ) : students.map((student) => {
+                                                const selected = selectedIdSet.has(student.id)
+                                                const pts = student.total_points || 0
+                                                const isRisk = pts <= RiskThreshold
+                                                const className = classNameById[student.class_id] || student.classes?.name || '-'
+                                                const genderLabel = student.gender === 'L' ? 'Putra' : student.gender === 'P' ? 'Putri' : null
+                                                const idLabel = isPrivacyMode ? '••••••' : (student.nisn || student.registration_code || '-')
+                                                return (
+                                                    <tr
                                                         key={student.id}
-                                                        student={student}
-                                                        visibleColumns={visibleColumns}
-                                                        isSelected={selectedIdSet.has(student.id)}
-                                                        lastReportMap={lastReportMap}
-                                                        isPrivacyMode={isPrivacyMode}
-                                                        onEdit={canEdit && canEditStudent ? handleEdit : null}
-                                                        onViewProfile={handleViewProfile}
-                                                        onViewQR={handleViewQR}
-                                                        onViewPrint={handleViewPrint}
-                                                        onViewTags={handleViewTags}
-                                                        onViewClassHistory={handleViewClassHistory}
-                                                        onConfirmDelete={canEdit && canDeleteStudent ? confirmDelete : null}
-                                                        onClassBreakdown={handleClassBreakdown}
-                                                        onPhotoZoom={setPhotoZoom}
-                                                        onToggleSelect={toggleSelectStudent}
-                                                        onQuickPoint={handleQuickPoint}
-                                                        onInlineUpdate={canEdit && canEditStudent ? handleInlineUpdate : null}
-                                                        onTogglePin={handleTogglePin}
-                                                        classesList={classesList}
-                                                        formatRelativeDate={formatRelativeDate}
-                                                        RiskThreshold={RiskThreshold}
-                                                        buildWAMessage={buildWAMessage}
-                                                        openWAForStudent={openWAForStudent}
-                                                        waTemplate={waTemplate}
-                                                    />
-                                                ))
-                                            )}
-
-                                            {/* Quick Inline Add Row */}
-                                            {isInlineAddOpen && (
-                                                <StudentInlineAddRow
-                                                    classesList={classesList}
-                                                    submitting={submittingInline}
-                                                    canEdit={canEdit}
-                                                    visibleColumns={visibleColumns}
-                                                    initialClassId={inlineForm.class_id}
-                                                    onSubmit={handleInlineSubmit}
-                                                    onCancel={() => setIsInlineAddOpen(false)}
-                                                />
-                                            )}
+                                                        className={`transition-colors ${selected ? 'bg-primary/5' : 'hover:bg-surface-alt/60'}`}
+                                                    >
+                                                        <td className="px-4 py-2.5">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={selected}
+                                                                onChange={() => toggleSelectStudent(student.id)}
+                                                                aria-label={`Pilih ${student.name}`}
+                                                                className="w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer"
+                                                            />
+                                                        </td>
+                                                        <td className="px-4 py-2.5">
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => student.photo_url && setPhotoZoom(student)}
+                                                                    className={`w-8 h-8 rounded-xl bg-surface-alt flex items-center justify-center shrink-0 overflow-hidden ${student.photo_url ? 'cursor-zoom-in' : 'cursor-default'}`}
+                                                                    aria-label="Lihat foto"
+                                                                >
+                                                                    {student.photo_url
+                                                                        ? <img src={student.photo_url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                                                                        : <span className="text-xs font-bold text-primary">{student.name?.charAt(0)}</span>}
+                                                                </button>
+                                                                <div className="min-w-0">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleViewProfile(student)}
+                                                                        className="text-sm font-bold text-text leading-tight truncate max-w-[260px] block text-left hover:text-primary transition-colors"
+                                                                    >
+                                                                        {student.name}
+                                                                    </button>
+                                                                    <p className="text-xs text-text-muted truncate">
+                                                                        {genderLabel && <span>{genderLabel} · </span>}
+                                                                        <span className="tabular-nums">{idLabel}</span>
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-2.5">
+                                                            <span className="inline-flex items-center h-5 px-2 rounded-md text-xs font-semibold bg-primary/10 text-primary whitespace-nowrap">
+                                                                {className}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-2.5 hidden lg:table-cell">
+                                                            <span className={`inline-flex items-center h-5 px-2 rounded-md text-xs font-semibold capitalize ${STATUS_STYLE[student.status] || 'text-text-muted bg-surface-alt'}`}>
+                                                                {student.status || '-'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-2.5 hidden lg:table-cell">
+                                                            <span className={`text-sm font-semibold tabular-nums ${isRisk ? 'text-danger' : pts > 0 ? 'text-success' : 'text-text-muted'}`}>
+                                                                {pts > 0 ? `+${pts}` : pts}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-2.5">
+                                                            <div className="flex items-center justify-end gap-1">
+                                                                <button
+                                                                    onClick={() => handleViewProfile(student)}
+                                                                    className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-surface-alt text-text-muted hover:text-primary transition-colors"
+                                                                    title="Lihat profil"
+                                                                    aria-label="Lihat profil"
+                                                                >
+                                                                    <Eye className="w-4 h-4" />
+                                                                </button>
+                                                                {student.phone && (
+                                                                    <button
+                                                                        onClick={() => openWAForStudent(student, buildWAMessage(student, waTemplate))}
+                                                                        className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-success/10 text-text-muted hover:text-success transition-colors"
+                                                                        title="Kirim WhatsApp ke wali"
+                                                                        aria-label="Kirim WhatsApp"
+                                                                    >
+                                                                        <WhatsAppIcon className="w-4 h-4" />
+                                                                    </button>
+                                                                )}
+                                                                {canEdit && canEditStudent && (
+                                                                    <button
+                                                                        onClick={() => handleEdit(student)}
+                                                                        className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-surface-alt text-text-muted hover:text-primary transition-colors"
+                                                                        title="Ubah data"
+                                                                        aria-label="Ubah data"
+                                                                    >
+                                                                        <Pencil className="w-4 h-4" />
+                                                                    </button>
+                                                                )}
+                                                                {canEdit && canDeleteStudent && (
+                                                                    <button
+                                                                        onClick={() => confirmDelete(student)}
+                                                                        className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-danger/10 text-text-muted hover:text-danger transition-colors"
+                                                                        title="Hapus siswa"
+                                                                        aria-label="Hapus siswa"
+                                                                    >
+                                                                        <Trash2 className="w-4 h-4" />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>
                             )}
 
-                            {/* Quick Add trigger FOR DESKTOP — stays below table */}
-                            {!isMobile && !isInlineAddOpen && canEdit && canAddStudent && (
-                                <div className="hidden md:block p-4 border-t border-[var(--color-border)] bg-[var(--color-surface-alt)]/5">
-                                    <button
-                                        onClick={() => {
-                                            setIsInlineAddOpen(true)
-                                        }}
-                                        className="w-full py-3 flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest text-[var(--color-primary)] bg-[var(--color-primary)]/[0.04] hover:bg-[var(--color-primary)]/10 active:scale-[0.99] transition-all border-2 border-[var(--color-primary)]/20 hover:border-[var(--color-primary)]/40 border-dashed rounded-2xl"
-                                    >
-                                        <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
-                                        Quick Add Siswa
-                                    </button>
-                                </div>
-                            )}
-
                             {/* Mobile View Selection Header */}
                             {isMobile && selectedStudentIds.length > 0 && (
-                                <div className="sticky top-0 z-40 -mx-3 mb-4 px-4 py-2 bg-[var(--color-surface)]/80 backdrop-blur-md border-b border-[var(--color-border)] flex items-center justify-between animate-in slide-in-from-top-4 duration-300">
+                                <div className="sticky top-0 z-40 -mx-3 sm:-mx-4 mb-4 px-3 sm:px-4 py-2 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-center justify-between animate-in slide-in-from-top-4 duration-200">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center text-[10px] font-black">
+                                        <div className="w-6 h-6 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center text-xs font-bold">
                                             {selectedStudentIds.length}
                                         </div>
-                                        <p className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text)]">Siswa Terpilih</p>
+                                        <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text)]">Siswa Terpilih</p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <button
                                             onClick={toggleSelectAll}
-                                            className="h-8 px-3 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-[10px] font-black uppercase tracking-widest text-[var(--color-text)] hover:bg-[var(--color-border)] transition-all"
+                                            className="h-8 px-3 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-xs font-bold uppercase tracking-wide text-[var(--color-text)] hover:bg-[var(--color-border)] transition-all"
                                         >
                                             {selectedStudentIds.length === students.length ? 'Batal Semua' : 'Pilih Semua'}
                                         </button>
                                         <button
                                             onClick={() => setSelectedStudentIds([])}
-                                            className="h-8 w-8 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
+                                            className="h-8 w-8 rounded-xl bg-danger/10 text-danger flex items-center justify-center hover:bg-danger hover:text-white transition-colors"
                                         >
-                                            <FontAwesomeIcon icon={faXmark} />
+                                            <X className="w-4 h-4" />
                                         </button>
                                     </div>
                                 </div>
@@ -1736,14 +1513,14 @@ export default function StudentsPage() {
                                     }}
                                 >
 
-                                    {loading ? (
+                                    {initialLoading ? (
                                         <div className="space-y-4 pt-2">
                                             {mobileView === 'card' ? (
                                                 Array.from({ length: 5 }).map((_, i) => (
                                                     <StudentSkeletonCard key={i} />
                                                 ))
                                             ) : (
-                                                <div className="bg-[var(--color-surface)] rounded-[1.5rem] border border-[var(--color-border)] divide-y divide-[var(--color-border)]/50 overflow-hidden shadow-sm">
+                                                <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] divide-y divide-[var(--color-border)]/50 overflow-hidden shadow-sm">
                                                     {Array.from({ length: 8 }).map((_, i) => (
                                                         <div key={i} className="animate-pulse flex items-center gap-4 px-4 py-4">
                                                             <div className="w-10 h-10 rounded-xl bg-[var(--color-surface-alt)]" />
@@ -1761,7 +1538,7 @@ export default function StudentsPage() {
                                         <div className="py-12">
                                             <EmptyState
                                                 variant="plain"
-                                                icon={activeFilterCount > 0 || searchQuery ? faSearch : faUsers}
+                                                icon={activeFilterCount > 0 || searchQuery ? Search : Users}
                                                 title={activeFilterCount > 0 || searchQuery ? "Pencarian Tidak Ditemukan" : "Belum Ada Data Siswa"}
                                                 description={activeFilterCount > 0 || searchQuery
                                                     ? "Maaf, kami tidak menemukan siswa dengan kriteria tersebut. Coba ubah kata kunci atau reset filter."
@@ -1771,16 +1548,16 @@ export default function StudentsPage() {
                                                     activeFilterCount > 0 || searchQuery ? (
                                                         <button
                                                             onClick={resetAllFilters}
-                                                            className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border border-[var(--color-border)] hover:bg-[var(--color-surface-alt)] transition"
+                                                            className="h-9 px-4 rounded-xl text-xs font-bold uppercase tracking-wide border border-[var(--color-border)] hover:bg-[var(--color-surface-alt)] transition"
                                                         >
                                                             Reset Semua Filter
                                                         </button>
                                                     ) : (
                                                         <button
                                                             onClick={() => { setIsModalOpen(true); setActiveModal('add'); }}
-                                                            className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest bg-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/20 active:scale-95 transition-all flex items-center gap-2"
+                                                            className="h-9 px-4 rounded-xl text-xs font-bold uppercase tracking-wide bg-[var(--color-primary)] text-white shadow-sm active:scale-95 transition-transform flex items-center gap-2"
                                                         >
-                                                            <FontAwesomeIcon icon={faPlus} />
+                                                            <Plus className="w-4 h-4" />
                                                             Tambah Siswa Pertama
                                                         </button>
                                                     )
@@ -1790,26 +1567,26 @@ export default function StudentsPage() {
                                     ) : (
                                         <>
                                             {/* Mobile View Switcher */}
-                                            <div className="pt-3 pb-2 px-1 mb-1 flex items-center justify-between bg-[var(--color-surface)]/20 rounded-2xl -mx-3 px-3">
+                                            <div className="pt-3 pb-2 px-1 mb-1 flex items-center justify-between bg-[var(--color-surface)]/20 rounded-xl -mx-3 px-3">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
-                                                    <span className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">
+                                                    <span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                                                         {totalRows} Data ditemukan
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center bg-[var(--color-surface)] shadow-inner p-1 rounded-[1.2rem] border border-[var(--color-border)]">
+                                                <div className="flex items-center bg-[var(--color-surface)] shadow-inner p-1 rounded-xl border border-[var(--color-border)]">
                                                     <button
                                                         onClick={() => switchMobileView('card')}
-                                                        className={`h-8 px-4 rounded-xl flex items-center gap-2 text-[10px] font-black transition-all duration-200 ${pendingView === 'card' ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)]'}`}
+                                                        className={`h-8 px-4 rounded-xl flex items-center gap-2 text-xs font-bold transition-[background-color,color,box-shadow] duration-200 ${pendingView === 'card' ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)]'}`}
                                                     >
-                                                        <FontAwesomeIcon icon={faTable} className="text-[11px]" />
+                                                        <Table className="w-4 h-4" />
                                                         Card
                                                     </button>
                                                     <button
                                                         onClick={() => switchMobileView('list')}
-                                                        className={`h-8 px-4 rounded-xl flex items-center gap-2 text-[10px] font-black transition-all duration-200 ${pendingView === 'list' ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)]'}`}
+                                                        className={`h-8 px-4 rounded-xl flex items-center gap-2 text-xs font-bold transition-[background-color,color,box-shadow] duration-200 ${pendingView === 'list' ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)]'}`}
                                                     >
-                                                        <FontAwesomeIcon icon={faTableList} className="text-[11px]" />
+                                                        <TableProperties className="w-4 h-4" />
                                                         List
                                                     </button>
                                                 </div>
@@ -1829,7 +1606,7 @@ export default function StudentsPage() {
                                                 {/* Card View Container */}
                                                 {mobileView === 'card' && (
                                                     <div
-                                                        className="space-y-3 transition-all duration-300 ease-in-out"
+                                                        className="space-y-3 transition-[opacity,transform] duration-200 ease-in-out"
                                                         style={{
                                                             opacity: !isViewTransitioning ? 1 : 0,
                                                             transform: !isViewTransitioning ? 'translateY(0)' : 'translateY(-8px)',
@@ -1841,10 +1618,10 @@ export default function StudentsPage() {
                                                             return (
                                                                 <div
                                                                     key={student.id}
-                                                                    className={`relative rounded-2xl transition-all ${isRisk ? 'ring-1 ring-red-500/40 ring-offset-0' : ''}`}
+                                                                    className={`relative rounded-xl transition-shadow ${isRisk ? 'ring-1 ring-danger/40 ring-offset-0' : ''}`}
                                                                 >
                                                                     {isRisk && (
-                                                                        <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-red-500 z-10 pointer-events-none" />
+                                                                        <div className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-danger z-10 pointer-events-none" />
                                                                     )}
                                                                     <StudentMobileCard
                                                                         student={student}
@@ -1871,7 +1648,7 @@ export default function StudentsPage() {
                                                 {/* List View Container */}
                                                 {mobileView === 'list' && (
                                                     <div
-                                                        className="flex flex-col gap-2 transition-all duration-300 ease-in-out"
+                                                        className="flex flex-col gap-2 transition-[opacity,transform] duration-200 ease-in-out"
                                                         style={{
                                                             opacity: !isViewTransitioning ? 1 : 0,
                                                             transform: !isViewTransitioning ? 'translateY(0)' : 'translateY(8px)',
@@ -1879,12 +1656,12 @@ export default function StudentsPage() {
                                                         }}
                                                     >
                                                         {students.length > 0 && canEdit && (
-                                                            <div className="text-[9px] font-black text-[var(--color-text-muted)] opacity-50 text-center uppercase tracking-widest flex items-center justify-center gap-2 pb-1 animate-pulse">
-                                                                <FontAwesomeIcon icon={faCircleInfo} />
+                                                            <div className="text-xs font-bold text-[var(--color-text-muted)] opacity-50 text-center uppercase tracking-wide flex items-center justify-center gap-2 pb-1 animate-pulse">
+                                                                <Info className="w-4 h-4" />
                                                                 Ketuk baris siswa untuk menu cepat & poin
                                                             </div>
                                                         )}
-                                                        <div className="bg-[var(--color-surface)] rounded-[1.5rem] border border-[var(--color-border)] divide-y divide-[var(--color-border)]/40 overflow-hidden shadow-sm">
+                                                        <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] divide-y divide-[var(--color-border)]/40 overflow-hidden shadow-sm">
                                                             {students.map((student) => (
                                                                 <StudentMobileListRow
                                                                     key={student.id}
@@ -1916,24 +1693,24 @@ export default function StudentsPage() {
                                                             setIsInlineAddOpen(true)
                                                             setTimeout(() => quickAddRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80)
                                                         }}
-                                                        className="w-full py-3 flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest text-[var(--color-primary)] bg-[var(--color-primary)]/[0.04] hover:bg-[var(--color-primary)]/10 active:scale-[0.98] transition-all border-2 border-[var(--color-primary)]/20 hover:border-[var(--color-primary)]/40 border-dashed rounded-2xl mt-4 mb-2 shadow-sm"
+                                                        className="w-full py-3 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-[var(--color-primary)] bg-[var(--color-primary)]/[0.04] hover:bg-[var(--color-primary)]/10 active:scale-[0.98] transition-[background-color,border-color,transform] border-2 border-[var(--color-primary)]/20 hover:border-[var(--color-primary)]/40 border-dashed rounded-xl mt-4 mb-2 shadow-sm"
                                                     >
-                                                        <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+                                                        <Plus className="w-4 h-4" />
                                                         Quick Add Siswa
                                                     </button>
                                                 )}
 
                                                 {/* Quick Add form — BELOW the list (correct position) */}
                                                 {isInlineAddOpen && canEdit && canAddStudent && (
-                                                    <div ref={quickAddRef} className="p-3 rounded-2xl border border-[var(--color-primary)]/25 bg-[var(--color-primary)]/[0.02] shadow-sm mt-2 animate-in slide-in-from-bottom-4 fade-in duration-300">
+                                                    <div ref={quickAddRef} className="p-3 rounded-xl border border-[var(--color-primary)]/25 bg-[var(--color-primary)]/[0.02] shadow-sm mt-2 animate-in slide-in-from-bottom-4 fade-in duration-200">
                                                         <div className="flex items-center justify-between gap-3 mb-2">
-                                                            <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Quick Add Siswa</p>
+                                                            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Quick Add Siswa</p>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setIsInlineAddOpen(false)}
-                                                                className="h-8 w-8 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] transition-all flex items-center justify-center"
+                                                                className="h-8 w-8 rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] transition-colors flex items-center justify-center"
                                                             >
-                                                                <FontAwesomeIcon icon={faXmark} />
+                                                                <X className="w-4 h-4" />
                                                             </button>
                                                         </div>
 
@@ -1969,8 +1746,8 @@ export default function StudentsPage() {
                                                                             key={g}
                                                                             type="button"
                                                                             onClick={() => setInlineForm(p => ({ ...p, gender: g }))}
-                                                                            className={`h-11 flex-1 rounded-xl text-[10px] font-black border transition-all ${inlineForm.gender === g
-                                                                                ? (g === 'L' ? 'bg-blue-500 text-white border-blue-500 shadow-lg shadow-blue-500/15' : 'bg-pink-500 text-white border-pink-500 shadow-lg shadow-pink-500/15')
+                                                                            className={`h-11 flex-1 rounded-xl text-xs font-bold border transition-colors ${inlineForm.gender === g
+                                                                                ? (g === 'L' ? 'bg-blue-500 text-white border-blue-500 shadow-sm' : 'bg-pink-500 text-white border-pink-500 shadow-sm')
                                                                                 : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] bg-[var(--color-surface)]'}`}
                                                                         >
                                                                             {g}
@@ -1984,15 +1761,15 @@ export default function StudentsPage() {
                                                                 value={inlineForm.phone}
                                                                 onChange={e => setInlineForm(p => ({ ...p, phone: e.target.value.replace(/\D/g, '') }))}
                                                                 placeholder="No. HP/WA (opsional)"
-                                                                className="input-field text-[11px] h-11 px-3 rounded-xl border-[var(--color-border)] bg-[var(--color-surface)] w-full font-bold"
+                                                                className="input-field text-xs h-11 px-3 rounded-xl border-[var(--color-border)] bg-[var(--color-surface)] w-full font-bold"
                                                             />
 
                                                             <button
                                                                 type="submit"
                                                                 disabled={submittingInline || !canEdit || !inlineForm.name.trim()}
-                                                                className="h-11 w-full rounded-xl bg-[var(--color-primary)] text-white text-[10px] font-black uppercase tracking-widest hover:brightness-110 shadow-lg shadow-[var(--color-primary)]/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                                                                className="h-11 w-full rounded-xl bg-[var(--color-primary)] text-white text-xs font-bold uppercase tracking-wide hover:brightness-110 shadow-sm transition-[filter,opacity] disabled:opacity-50 flex items-center justify-center gap-2"
                                                             >
-                                                                {submittingInline ? <FontAwesomeIcon icon={faSpinner} className="fa-spin" /> : <><FontAwesomeIcon icon={faCheck} /> Simpan</>}
+                                                                {submittingInline ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <><Check className="w-4 h-4" /> Simpan</>}
                                                             </button>
                                                         </form>
                                                     </div>
@@ -2002,54 +1779,46 @@ export default function StudentsPage() {
                                     )}
                                 </div>
                             )}
-
-                            {/* Pagination Footer */}
-                            {totalRows > 0 && (
-                                <Pagination
-                                    totalRows={totalRows}
-                                    page={page}
-                                    pageSize={pageSize}
-                                    setPage={setPage}
-                                    setPageSize={setPageSize}
-                                    label="Siswa"
-                                    jumpPage={jumpPage}
-                                    setJumpPage={setJumpPage}
-                                />
-                            )}
                         </div>
-                    </div>
-                )}
+                    )}
+
+                    {/* Footer: rentang data + pagination */}
+                    {totalRows > 0 && (
+                        <Pagination
+                            totalRows={totalRows}
+                            page={page}
+                            pageSize={pageSize}
+                            setPage={setPage}
+                            setPageSize={setPageSize}
+                            label="Siswa"
+                            jumpPage={jumpPage}
+                            setJumpPage={setJumpPage}
+                        />
+                    )}
+                </div>
 
                 {/* IMPORT MODAL (lazy chunk) */}
                 {/* ===================== */}
                 <React.Suspense fallback={null}>
                     {isImportModalOpen && (
-                        <LazyStudentImportModal
+                        <LazyImportModal
                             isOpen={isImportModalOpen}
                             onClose={() => {
                                 if (importing) return
+                                resetImport()
                                 setIsImportModalOpen(false)
-                                setImportPreview([])
-                                setImportIssues([])
-                                setImportDuplicates([])
-                                setImportFileName('')
-                                setImportDragOver(false)
-                                setImportStep(1)
                             }}
                             importing={importing}
                             importStep={importStep}
                             setImportStep={setImportStep}
                             importPreview={importPreview}
-                            importDuplicates={importDuplicates}
                             importFileName={importFileName}
-                            importFileInputRef={importFileInputRef}
+                            fileInputRef={importFileInputRef}
                             importDragOver={importDragOver}
                             setImportDragOver={setImportDragOver}
                             processImportFile={processImportFile}
-                            classesList={classesList}
                             handleDownloadTemplate={handleDownloadTemplate}
                             importFileHeaders={importFileHeaders}
-                            SYSTEM_COLS={SYSTEM_COLS}
                             importColumnMapping={importColumnMapping}
                             setImportColumnMapping={setImportColumnMapping}
                             importRawData={importRawData}
@@ -2061,7 +1830,6 @@ export default function StudentsPage() {
                             setImportValidationOpen={setImportValidationOpen}
                             importProgress={importProgress}
                             handleCommitImport={handleCommitImport}
-                            handleImportClick={handleImportClick}
                             hasImportBlockingErrors={hasImportBlockingErrors}
                             importReadyRows={importReadyRows}
                             handleImportCellEdit={handleImportCellEdit}
@@ -2070,7 +1838,7 @@ export default function StudentsPage() {
                             handleRemoveImportRow={handleRemoveImportRow}
                             importSkipDupes={importSkipDupes}
                             setImportSkipDupes={setImportSkipDupes}
-                            handleBulkFix={handleBulkFix}
+                            config={importConfig}
                         />
                     )}
                 </React.Suspense>
@@ -2080,7 +1848,7 @@ export default function StudentsPage() {
 
                 {/* ===================== */}
                 {/* Fitur 2 - Batch Reset Poin Modal */}
-                <StudentResetPointsModal
+                <ResetPoints
                     isOpen={activeModal === 'resetPoints'}
                     onClose={closeModal}
                     classesList={classesList}
@@ -2091,7 +1859,7 @@ export default function StudentsPage() {
                 />
 
                 {/* BULK PHOTO MATCHER MODAL */}
-                <StudentBulkPhotoModal
+                <BulkPhoto
                     isOpen={activeModal === 'bulkPhoto'}
                     onClose={closeModal}
                     uploadingBulkPhotos={uploadingBulkPhotos}
@@ -2113,21 +1881,21 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title="Guardian Broadcast Hub"
                             description="Kirim pesan massal ke wali murid menggunakan template otomatis."
-                            icon={faWhatsapp}
-                            iconBg="bg-emerald-500/10"
-                            iconColor="text-emerald-600"
+                            icon={WhatsAppIcon}
+                            iconBg="bg-success/10"
+                            iconColor="text-success"
                             size="lg"
                             mobileVariant="bottom-sheet"
                             footer={
                                 <div className="p-0 bg-[var(--color-surface)] flex items-center justify-between gap-4">
                                     <div className="flex-1">
-                                        <div className="flex justify-between text-[9px] font-black uppercase tracking-widest text-[var(--color-text-muted)] mb-1">
+                                        <div className="flex justify-between text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">
                                             <span>Kemajuan Hub</span>
                                             <span>{broadcastIndex + 1} / {selectedStudentsWithPhone.length}</span>
                                         </div>
                                         <div className="h-1.5 w-full bg-[var(--color-surface-alt)] rounded-full overflow-hidden">
                                             <div
-                                                className="h-full bg-[var(--color-primary)] transition-all duration-500"
+                                                className="h-full bg-[var(--color-primary)] transition-[width] duration-200"
                                                 style={{ width: `${selectedStudentsWithPhone.length ? ((broadcastIndex + 1) / selectedStudentsWithPhone.length) * 100 : 0}%` }}
                                             />
                                         </div>
@@ -2135,7 +1903,7 @@ export default function StudentsPage() {
                                     <div className="flex gap-2">
                                         <button
                                             onClick={() => closeModal()}
-                                            className="h-11 px-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] text-[10px] font-black uppercase tracking-widest hover:bg-[var(--color-surface-alt)] transition-all"
+                                            className="h-11 px-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] text-xs font-bold uppercase tracking-wide hover:bg-[var(--color-surface-alt)] transition-colors"
                                         >
                                             Tutup
                                         </button>
@@ -2148,9 +1916,9 @@ export default function StudentsPage() {
                                                     }, i * 1200);
                                                 });
                                             }}
-                                            className="h-11 px-6 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-emerald-500/20 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0"
+                                            className="h-11 px-6 rounded-xl bg-success text-white text-xs font-bold uppercase tracking-wide shadow-sm hover:brightness-110 active:scale-95 transition-[filter,transform] flex items-center justify-center gap-2 shrink-0"
                                         >
-                                            <FontAwesomeIcon icon={faPaperPlane} />
+                                            <Send className="w-4 h-4" />
                                             Mulai Siaran Massal
                                         </button>
                                     </div>
@@ -2160,23 +1928,23 @@ export default function StudentsPage() {
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                                 {/* Selector Section */}
                                 <div className="lg:col-span-4 space-y-4">
-                                    <div className="p-4 rounded-2xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] space-y-3">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Pilih Template Pesan</label>
+                                    <div className="p-4 rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] space-y-3">
+                                        <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Pilih Template Pesan</label>
                                         {[
-                                            { id: 'summary', label: 'Laporan Akademik Lengkap', icon: faFileLines },
-                                            { id: 'points', label: 'Ringkasan Poin Perilaku', icon: faTrophy },
-                                            { id: 'security', label: 'Akses Portal (ID & PIN)', icon: faShieldHalved },
-                                            { id: 'custom', label: 'Pesan Kustom Sekolah', icon: faPenNib },
+                                            { id: 'summary', label: 'Laporan Akademik Lengkap', icon: FileText },
+                                            { id: 'points', label: 'Ringkasan Poin Perilaku', icon: Trophy },
+                                            { id: 'security', label: 'Akses Portal (ID & PIN)', icon: ShieldHalf },
+                                            { id: 'custom', label: 'Pesan Kustom Sekolah', icon: PenTool },
                                         ].map(t => (
                                             <button
                                                 key={t.id}
                                                 onClick={() => setBroadcastTemplate(t.id)}
-                                                className={`w-full p-3 rounded-xl border text-left flex items-center gap-3 transition-all ${broadcastTemplate === t.id ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-lg' : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-border)]'}`}
+                                                className={`w-full p-3 rounded-xl border text-left flex items-center gap-3 transition-colors ${broadcastTemplate === t.id ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-sm' : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-border)]'}`}
                                             >
                                                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${broadcastTemplate === t.id ? 'bg-white/20' : 'bg-[var(--color-surface-alt)]'}`}>
-                                                    <FontAwesomeIcon icon={t.icon} className="text-xs" />
+                                                    <t.icon className="text-xs" />
                                                 </div>
-                                                <span className="text-[11px] font-bold leading-tight">{t.label}</span>
+                                                <span className="text-xs font-bold leading-tight">{t.label}</span>
                                             </button>
                                         ))}
                                     </div>
@@ -2186,37 +1954,37 @@ export default function StudentsPage() {
                                             value={customWaMsg}
                                             onChange={(e) => setCustomWaMsg(e.target.value)}
                                             placeholder="Tulis pesan kustom di sini... Gunakan {nama}, {poin}, {kelas} sebagai tag otomatis."
-                                            className="w-full h-32 p-3 text-xs rounded-2xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] focus:border-[var(--color-primary)] outline-none"
+                                            className="w-full h-32 p-3 text-xs rounded-xl bg-[var(--color-surface-alt)] border border-[var(--color-border)] focus:border-[var(--color-primary)] outline-none"
                                         />
                                     )}
                                 </div>
 
                                 {/* Preview & Action Section */}
                                 <div className="lg:col-span-8 flex flex-col">
-                                    <div className="flex-1 bg-[var(--color-surface-alt)]/30 border border-[var(--color-border)] rounded-2xl overflow-hidden flex flex-col min-h-[400px]">
+                                    <div className="flex-1 bg-[var(--color-surface-alt)]/30 border border-[var(--color-border)] rounded-xl overflow-hidden flex flex-col min-h-[400px]">
                                         <div className="p-3 border-b border-[var(--color-border)] bg-[var(--color-surface)]/50 flex items-center justify-between">
-                                            <h5 className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Antrean Siaran ({selectedStudentsWithPhone.length} Wali)</h5>
+                                            <h5 className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Antrean Siaran ({selectedStudentsWithPhone.length} Wali)</h5>
                                             {broadcastIndex >= 0 && (
-                                                <div className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 text-[9px] font-black animate-pulse">SIARAN BERJALAN...</div>
+                                                <div className="px-2 py-0.5 rounded bg-warning/10 text-warning text-xs font-bold animate-pulse">SIARAN BERJALAN...</div>
                                             )}
                                         </div>
 
                                         <div className="flex-1 overflow-auto p-4 space-y-3 max-h-[350px] scrollbar-none">
                                             {selectedStudentsWithPhone.map((s, idx) => (
-                                                <div key={idx} className={`p-3 rounded-xl border transition-all ${broadcastIndex === idx ? 'bg-[var(--color-primary)]/5 border-[var(--color-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border)] opacity-70'}`}>
+                                                <div key={idx} className={`p-3 rounded-xl border transition-colors ${broadcastIndex === idx ? 'bg-[var(--color-primary)]/5 border-[var(--color-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border)] opacity-70'}`}>
                                                     <div className="flex items-start justify-between gap-3 mb-2">
                                                         <div>
-                                                            <p className="text-[11px] font-black leading-none">{s.name}</p>
-                                                            <p className="text-[9px] text-[var(--color-text-muted)] mt-1 font-bold">Wali: {s.guardian_name || '---'} ({s.phone})</p>
+                                                            <p className="text-xs font-bold leading-none">{s.name}</p>
+                                                            <p className="text-xs text-[var(--color-text-muted)] mt-1 font-bold">Wali: {s.guardian_name || '---'} ({s.phone})</p>
                                                         </div>
                                                         <button
                                                             onClick={() => openWAForStudent(s, buildWAMessage(s, broadcastTemplate))}
-                                                            className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500 hover:text-white transition-all flex items-center justify-center text-[10px]"
+                                                            className="w-7 h-7 rounded-lg bg-success/10 text-success hover:bg-success hover:text-white transition-colors flex items-center justify-center text-xs"
                                                         >
-                                                            <FontAwesomeIcon icon={faWhatsapp} />
+                                                            <WhatsAppIcon className="w-4 h-4" />
                                                         </button>
                                                     </div>
-                                                    <div className="p-2.5 rounded-lg bg-[var(--color-surface-alt)]/50 border border-black/5 text-[10px] font-medium leading-relaxed line-clamp-2">
+                                                    <div className="p-2.5 rounded-lg bg-[var(--color-surface-alt)]/50 border border-black/5 text-xs font-medium leading-relaxed line-clamp-2">
                                                         {buildWAMessage(s, broadcastTemplate)}
                                                     </div>
                                                 </div>
@@ -2234,11 +2002,11 @@ export default function StudentsPage() {
                 {/* ===================== */}
                 <React.Suspense fallback={null}>
                     {isExportModalOpen && (
-                        <LazyStudentExportModal
+                        <LazyExportModal
                             isOpen={isExportModalOpen}
                             onClose={() => { if (exporting) return; setIsExportModalOpen(false) }}
-                            students={students}
-                            selectedStudentIds={selectedStudentIds}
+                            items={students}
+                            selectedIds={selectedStudentIds}
                             exportScope={exportScope}
                             setExportScope={setExportScope}
                             exportColumns={exportColumns}
@@ -2247,15 +2015,14 @@ export default function StudentsPage() {
                             handleExportCSV={handleExportCSV}
                             handleExportExcel={handleExportExcel}
                             handleExportPDF={handleExportPDF}
-                            generateStudentPDF={generateStudentPDF}
-                            addToast={addToast}
+                            config={exportConfig}
                         />
                     )}
                 </React.Suspense>
 
                 {
                     isModalOpen && (
-                        <StudentFormModal
+                        <FormModal
                             isOpen={isModalOpen}
                             onClose={() => setIsModalOpen(false)}
                             selectedStudent={selectedStudent}
@@ -2271,7 +2038,7 @@ export default function StudentsPage() {
                 {/* Modal Cetak Kartu & Akses Siswa (lazy-loaded) */}
                 <React.Suspense fallback={null}>
                     {isPrintModalOpen && (
-                        <LazyStudentAccessCardModal
+                        <LazyAccessCard
                             isOpen={isPrintModalOpen}
                             onClose={() => {
                                 setIsPrintModalOpen(false);
@@ -2301,7 +2068,7 @@ export default function StudentsPage() {
                 {
                     activeModal === 'profile' && selectedStudent && (
                         <React.Suspense fallback={null}>
-                            <LazyStudentProfileModal
+                            <LazyProfileModal
                                 isOpen={activeModal === 'profile'}
                                 onClose={closeModal}
                                 selectedStudent={selectedStudent}
@@ -2340,7 +2107,7 @@ export default function StudentsPage() {
                             onClose={() => { closeModal(); setClassSearchQuery('') }}
                             title="Kenaikan Kelas Massal"
                             description="Pindahkan rombongan siswa ke tingkat kelas berikutnya."
-                            icon={faGraduationCap}
+                            icon={GraduationCap}
                             iconBg="bg-[var(--color-primary)]/10"
                             iconColor="text-[var(--color-primary)]"
                             size="md"
@@ -2350,7 +2117,7 @@ export default function StudentsPage() {
                                     <button
                                         type="button"
                                         onClick={() => { closeModal(); setClassSearchQuery('') }}
-                                        className="flex-1 h-12 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] text-[11px] font-black uppercase tracking-widest transition-all"
+                                        className="flex-1 h-12 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-colors"
                                     >
                                         Batal
                                     </button>
@@ -2358,11 +2125,11 @@ export default function StudentsPage() {
                                         type="button"
                                         onClick={handleBulkPromote}
                                         disabled={submitting || !bulkClassId}
-                                        className="flex-[2] h-12 rounded-2xl bg-[var(--color-primary)] text-white text-[10px] md:text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition-all disabled:opacity-50 flex items-center justify-center gap-2 md:gap-3 shadow-xl shadow-[var(--color-primary)]/20 active:scale-[0.98] whitespace-nowrap px-2"
+                                        className="flex-[2] h-12 rounded-xl bg-[var(--color-primary)] text-white text-xs md:text-xs font-bold uppercase tracking-wide hover:brightness-110 transition-[background-color,filter,opacity,transform] disabled:opacity-50 flex items-center justify-center gap-2 md:gap-3 shadow-xl active:scale-[0.98] whitespace-nowrap px-2"
                                     >
-                                        {submitting ? <FontAwesomeIcon icon={faSpinner} className="fa-spin" /> : (
+                                        {submitting ? <LoaderCircle className="w-4 h-4 animate-spin" /> : (
                                             <>
-                                                <FontAwesomeIcon icon={faGraduationCap} className="text-xs md:text-sm" />
+                                                <GraduationCap className="w-4 h-4 md:" />
                                                 <span>Proses Kenaikan <span className="hidden sm:inline">({selectedStudentIds.length} Siswa)</span></span>
                                             </>
                                         )}
@@ -2382,7 +2149,7 @@ export default function StudentsPage() {
                                     classesList={classesList}
                                 />
 
-                                <div className="h-px bg-gradient-to-r from-transparent via-[var(--color-border)] to-transparent" />
+                                <div className="h-px bg-border" />
 
                                 {/* Smart Level Safety Banners */}
                                 {(() => {
@@ -2426,53 +2193,53 @@ export default function StudentsPage() {
                                     return (
                                         <div className="space-y-2">
                                             {hasDowngrade && (
-                                                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-300">
+                                                <div className="p-2.5 rounded-xl bg-danger/10 border border-danger/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
                                                     <div className="flex gap-2.5 items-center">
-                                                        <div className="w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-red-500/20">
-                                                            <FontAwesomeIcon icon={faTriangleExclamation} className="text-sm animate-pulse" />
+                                                        <div className="w-8 h-8 rounded-lg bg-danger text-white flex items-center justify-center shrink-0 shadow-sm">
+                                                            <TriangleAlert className="w-4 h-4 animate-pulse" />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <p className="text-[10px] font-black text-red-700 uppercase tracking-widest leading-none">Kritis: Penurunan Kelas!</p>
-                                                            <p className="text-[9px] text-red-600/80 font-bold mt-1 leading-tight">Ada siswa yang dipindahkan ke level yang lebih rendah.</p>
+                                                            <p className="text-xs font-bold text-danger uppercase tracking-wide leading-none">Kritis: Penurunan Kelas!</p>
+                                                            <p className="text-xs text-danger/80 font-bold mt-1 leading-tight">Ada siswa yang dipindahkan ke level yang lebih rendah.</p>
                                                         </div>
                                                     </div>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeBatch('downgrade')}
-                                                        className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-[9px] font-black uppercase tracking-wider hover:bg-red-700 transition-all shadow-md active:scale-95 shrink-0"
+                                                        className="px-3 py-1.5 rounded-lg bg-danger-dark text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 transition-[filter] shadow-sm active:scale-95 shrink-0"
                                                     >
                                                         Keluarkan Siswa
                                                     </button>
                                                 </div>
                                             )}
                                             {hasStay && (
-                                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-300">
+                                                <div className="p-2.5 rounded-xl bg-warning/10 border border-warning/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
                                                     <div className="flex gap-2.5 items-center">
-                                                        <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/20">
-                                                            <FontAwesomeIcon icon={faRotateLeft} className="text-sm" />
+                                                        <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center shrink-0 shadow-sm">
+                                                            <RotateCcw className="w-4 h-4" />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest leading-none">Peringatan: Tetap di Kelas</p>
-                                                            <p className="text-[9px] text-amber-600/80 font-bold mt-1 leading-tight">Siswa ini akan tetap berada di tingkat yang sama.</p>
+                                                            <p className="text-xs font-bold text-warning uppercase tracking-wide leading-none">Peringatan: Tetap di Kelas</p>
+                                                            <p className="text-xs text-warning/80 font-bold mt-1 leading-tight">Siswa ini akan tetap berada di tingkat yang sama.</p>
                                                         </div>
                                                     </div>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeBatch('stay')}
-                                                        className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[9px] font-black uppercase tracking-wider hover:bg-amber-700 transition-all shadow-md active:scale-95 shrink-0"
+                                                        className="px-3 py-1.5 rounded-lg bg-warning-dark text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 transition-[filter] shadow-sm active:scale-95 shrink-0"
                                                     >
                                                         Keluarkan Siswa
                                                     </button>
                                                 </div>
                                             )}
                                             {hasSkip && (
-                                                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex gap-3 items-center animate-in fade-in slide-in-from-top-1 duration-300">
-                                                    <div className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/20">
-                                                        <FontAwesomeIcon icon={faRocket} className="text-sm" />
+                                                <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 flex gap-3 items-center animate-in fade-in slide-in-from-top-1 duration-200">
+                                                    <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
+                                                        <Rocket className="w-4 h-4" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="text-[10px] font-black text-indigo-700 uppercase tracking-widest leading-none">Info: Loncatan Kelas</p>
-                                                        <p className="text-[9px] text-indigo-600/80 font-bold mt-1 leading-tight">Ada siswa yang meloncat 1 tingkat atau lebih.</p>
+                                                        <p className="text-xs font-bold text-primary uppercase tracking-wide leading-none">Info: Loncatan Kelas</p>
+                                                        <p className="text-xs text-primary/80 font-bold mt-1 leading-tight">Ada siswa yang meloncat 1 tingkat atau lebih.</p>
                                                     </div>
                                                 </div>
                                             )}
@@ -2483,30 +2250,30 @@ export default function StudentsPage() {
                                 {/* Class Selection Section */}
                                 <div className="space-y-4">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-                                        <label className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest flex items-center gap-2 shrink-0">
-                                            <FontAwesomeIcon icon={faGraduationCap} className="opacity-40" /> Pilih Kelas Tujuan
+                                        <label className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide flex items-center gap-2 shrink-0">
+                                            <GraduationCap className="w-4 h-4 opacity-40" /> Pilih Kelas Tujuan
                                         </label>
 
                                         {/* Quick Search Classes */}
                                         <div className="relative w-full sm:max-w-[200px]">
-                                            <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] opacity-30" />
+                                            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-30" />
                                             <input
                                                 type="text"
                                                 placeholder="Cari kelas..."
                                                 value={classSearchQuery}
                                                 onChange={(e) => setClassSearchQuery(e.target.value)}
-                                                className="w-full h-8 pl-8 pr-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[11px] font-bold outline-none focus:border-[var(--color-primary)] transition-all"
+                                                className="w-full h-8 pl-8 pr-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold outline-none focus:border-[var(--color-primary)] transition-colors"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-1">
                                         {classesList.filter(c => c.name.toLowerCase().includes(classSearchQuery.toLowerCase())).length === 0 ? (
-                                            <div className="col-span-full py-12 text-center space-y-3 bg-[var(--color-surface-alt)] rounded-3xl border-2 border-dashed border-[var(--color-border)]">
-                                                <div className="w-12 h-12 rounded-2xl bg-[var(--color-primary)]/5 text-[var(--color-primary)] flex items-center justify-center mx-auto opacity-20">
-                                                    <FontAwesomeIcon icon={faSearch} className="text-xl" />
+                                            <div className="col-span-full py-12 text-center space-y-3 bg-[var(--color-surface-alt)] rounded-xl border-2 border-dashed border-[var(--color-border)]">
+                                                <div className="w-12 h-12 rounded-xl bg-[var(--color-primary)]/5 text-[var(--color-primary)] flex items-center justify-center mx-auto opacity-20">
+                                                    <Search className="w-5 h-5" />
                                                 </div>
-                                                <p className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text-muted)] opacity-40">Kelas tidak ditemukan</p>
+                                                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] opacity-40">Kelas tidak ditemukan</p>
                                             </div>
                                         ) : classesList
                                             .filter(c => c.name.toLowerCase().includes(classSearchQuery.toLowerCase()))
@@ -2521,39 +2288,36 @@ export default function StudentsPage() {
                                                         key={c.id}
                                                         type="button"
                                                         onClick={() => setBulkClassId(bulkClassId === c.id ? '' : c.id)}
-                                                        className={`p-3 rounded-2xl border-2 text-left flex items-center gap-3 transition-all duration-300 hover:scale-[1.02] active:scale-[0.97] group relative overflow-hidden ${isSelected
-                                                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-2xl shadow-[var(--color-primary)]/30 z-10'
+                                                        className={`p-3 rounded-xl border-2 text-left flex items-center gap-3 transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:scale-[1.02] active:scale-[0.97] group relative overflow-hidden ${isSelected
+                                                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-sm z-10'
                                                             : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-[var(--color-primary)]/40 hover:bg-[var(--color-surface-alt)] shadow-sm'
                                                             }`}
                                                     >
-                                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all duration-500 ${isSelected ? 'bg-white/20 text-white rotate-[360deg]' : 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white'
+                                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-[transform,background-color,color] duration-200 ${isSelected ? 'bg-white/20 text-white rotate-[360deg]' : 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white'
                                                             }`}>
-                                                            <FontAwesomeIcon icon={faGraduationCap} className="text-xs" />
+                                                            <GraduationCap className="w-4 h-4" />
                                                         </div>
                                                         <div className="flex-1 min-w-0 pr-10">
                                                             <div className="flex items-center gap-2">
-                                                                <p className="font-black text-[11px] uppercase tracking-wider truncate leading-tight">{c.name}</p>
+                                                                <p className="font-bold text-xs uppercase tracking-wider truncate leading-tight">{c.name}</p>
                                                                 {/* Inline Gender Icon */}
-                                                                {(isPutra || isPutri) && (
-                                                                    <FontAwesomeIcon
-                                                                        icon={isPutra ? faMars : faVenus}
-                                                                        className={`text-[8px] ${isSelected ? 'text-white' : isPutra ? 'text-blue-500' : 'text-pink-500'} opacity-70`}
-                                                                    />
-                                                                )}
+                                                                {(isPutra || isPutri) && (isPutra
+                                                                    ? <MarsIcon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-blue-500'} opacity-70`} />
+                                                                    : <VenusIcon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-pink-500'} opacity-70`} />)}
                                                             </div>
-                                                            <p className={`text-[9px] mt-0.5 font-medium ${isSelected ? 'text-white/60' : 'text-[var(--color-text-muted)]'}`}>Pilih sebagai tujuan</p>
+                                                            <p className={`text-xs mt-0.5 font-medium ${isSelected ? 'text-white/60' : 'text-[var(--color-text-muted)]'}`}>Pilih sebagai tujuan</p>
                                                         </div>
 
                                                         {/* Selection Indicator */}
-                                                        <div className={`absolute right-4 top-1/2 -translate-y-1/2 transition-all duration-300 ${isSelected ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
+                                                        <div className={`absolute right-4 top-1/2 -translate-y-1/2 transition-[opacity,transform] duration-200 ${isSelected ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
                                                             <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center border border-white/40">
-                                                                <FontAwesomeIcon icon={faCheck} className="text-[10px]" />
+                                                                <Check className="w-4 h-4" />
                                                             </div>
                                                         </div>
 
                                                         {/* Bottom Gender Badge */}
                                                         {(isPutra || isPutri) && !isSelected && (
-                                                            <div className={`absolute bottom-0 right-0 px-2 py-0.5 rounded-tl-xl text-[7px] font-black uppercase tracking-tighter ${isPutra ? 'bg-blue-100 text-blue-600' : 'bg-pink-100 text-pink-600'
+                                                            <div className={`absolute bottom-0 right-0 px-2 py-0.5 rounded-tl-xl text-[7px] font-bold uppercase tracking-tighter ${isPutra ? 'bg-blue-100 text-blue-600' : 'bg-pink-100 text-pink-600'
                                                                 }`}>
                                                                 {isPutra ? 'Putra' : 'Putri'}
                                                             </div>
@@ -2570,13 +2334,13 @@ export default function StudentsPage() {
                                 </div>
 
                                 {/* Information Alert */}
-                                <div className="p-4 rounded-2xl bg-[var(--color-primary)]/5 border border-[var(--color-primary)]/15 flex gap-4 items-start">
+                                <div className="p-4 rounded-xl bg-[var(--color-primary)]/5 border border-[var(--color-primary)]/15 flex gap-4 items-start">
                                     <div className="w-8 h-8 rounded-xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center shrink-0">
-                                        <FontAwesomeIcon icon={faInfoCircle} className="text-sm" />
+                                        <Info className="w-4 h-4" />
                                     </div>
                                     <div className="space-y-1">
-                                        <p className="text-[11px] font-black text-[var(--color-primary)] uppercase tracking-widest">Informasi Sistem</p>
-                                        <p className="text-[10px] text-[var(--color-text-muted)] font-medium leading-relaxed">
+                                        <p className="text-xs font-bold text-[var(--color-primary)] uppercase tracking-wide">Informasi Sistem</p>
+                                        <p className="text-xs text-[var(--color-text-muted)] font-medium leading-relaxed">
                                             Proses ini akan memperbarui status kelas siswa secara permanen. Pastikan Anda telah melakukan verifikasi terhadap daftar siswa dan kelas tujuan sebelum menekan tombol konfirmasi.
                                         </p>
                                     </div>
@@ -2594,9 +2358,9 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title="Konfirmasi Arsip"
                             description="Siswa akan dipindahkan ke folder Arsip"
-                            icon={faBoxArchive}
-                            iconBg="bg-amber-500/10"
-                            iconColor="text-amber-600"
+                            icon={Archive}
+                            iconBg="bg-warning/10"
+                            iconColor="text-warning"
                             size="sm"
                             mobileVariant="bottom-sheet"
                             footer={
@@ -2604,7 +2368,7 @@ export default function StudentsPage() {
                                     <button
                                         type="button"
                                         onClick={() => closeModal()}
-                                        className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                        className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-colors shrink-0"
                                     >
                                         Batal
                                     </button>
@@ -2612,17 +2376,17 @@ export default function StudentsPage() {
                                     <button
                                         type="button"
                                         onClick={executeDelete}
-                                        className="h-10 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                                        className="h-10 px-6 rounded-xl bg-warning hover:bg-warning-dark text-white text-xs font-bold uppercase tracking-wide shadow-sm transition-colors flex items-center justify-center gap-2 shrink-0"
                                     >
-                                        <FontAwesomeIcon icon={faBoxArchive} className="text-[11px] opacity-70" />
+                                        <Archive className="w-4 h-4 opacity-70" />
                                         Arsipkan
                                     </button>
                                 </div>
                             }
                         >
                             <div className="px-1">
-                                <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
-                                    Siswa <span className="text-amber-600 font-black px-1.5 py-0.5 bg-amber-500/10 rounded-md border border-amber-500/20">{studentToDelete?.name}</span> akan diarsipkan. Riwayat laporan & poin tetap tersimpan dengan aman.
+                                <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
+                                    Siswa <span className="text-warning font-bold px-1.5 py-0.5 bg-warning/10 rounded-md border border-warning/20">{studentToDelete?.name}</span> akan diarsipkan. Riwayat laporan & poin tetap tersimpan dengan aman.
                                 </p>
                             </div>
                         </Modal>
@@ -2637,9 +2401,9 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title="Konfirmasi Hapus"
                             description={`${selectedStudentIds.length} siswa akan dihapus secara permanen`}
-                            icon={faTrash}
-                            iconBg="bg-red-500/10"
-                            iconColor="text-red-500"
+                            icon={Trash2}
+                            iconBg="bg-danger/10"
+                            iconColor="text-danger"
                             size="sm"
                             mobileVariant="bottom-sheet"
                             footer={
@@ -2647,7 +2411,7 @@ export default function StudentsPage() {
                                     <button
                                         type="button"
                                         onClick={() => closeModal()}
-                                        className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all shrink-0"
+                                        className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-colors shrink-0"
                                     >
                                         Batal
                                     </button>
@@ -2656,11 +2420,11 @@ export default function StudentsPage() {
                                         type="button"
                                         onClick={handleBulkDelete}
                                         disabled={submitting}
-                                        className="h-10 px-6 rounded-xl bg-red-500 hover:bg-red-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-red-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
+                                        className="h-10 px-6 rounded-xl bg-danger hover:bg-danger-dark text-white text-xs font-bold uppercase tracking-wide shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
                                     >
-                                        {submitting ? <FontAwesomeIcon icon={faSpinner} className="fa-spin" /> : (
+                                        {submitting ? <LoaderCircle className="w-4 h-4 animate-spin" /> : (
                                             <>
-                                                <FontAwesomeIcon icon={faTrash} className="text-[11px] opacity-70" />
+                                                <Trash2 className="w-4 h-4 opacity-70" />
                                                 Hapus Permanen
                                             </>
                                         )}
@@ -2669,28 +2433,15 @@ export default function StudentsPage() {
                             }
                         >
                             <div className="px-1">
-                                <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed font-bold">
-                                    Anda akan menghapus <span className="text-red-500 font-black bg-red-500/10 px-1.5 py-0.5 rounded-md border border-red-500/20">{selectedStudentIds.length} siswa</span>. Tindakan ini tidak dapat dibatalkan. Riwayat behavior mereka akan hilang.
+                                <p className="text-xs text-[var(--color-text-muted)] leading-relaxed font-bold">
+                                    Anda akan menghapus <span className="text-danger font-bold bg-danger/10 px-1.5 py-0.5 rounded-md border border-danger/20">{selectedStudentIds.length} siswa</span>. Tindakan ini tidak dapat dibatalkan. Riwayat behavior mereka akan hilang.
                                 </p>
                             </div>
                         </Modal>
                     )
                 }
-                {/* Modal Arsip Siswa */}
-                <StudentArchiveModal
-                    isOpen={activeModal === 'archived'}
-                    onClose={closeModal}
-                    archivedStudents={archivedStudents}
-                    loadingArchived={loadingArchived}
-                    setArchivedStudents={setArchivedStudents}
-                    fetchArchivedStudents={fetchArchivedStudents}
-                    fetchData={fetchData}
-                    fetchStats={fetchStats}
-                    addToast={addToast}
-                />
-
                 {/* Modal Riwayat Kelas */}
-                <StudentClassHistoryModal
+                <ClassHistory
                     isOpen={activeModal === 'classHistory'}
                     onClose={() => closeModal()}
                     selectedStudent={selectedStudent}
@@ -2706,15 +2457,15 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title={`Statistik Kelas — ${classBreakdownData?.className || ''}`}
                             description="Ringkasan data, demografi, dan performa poin per kelas."
-                            icon={faChartPie}
-                            iconBg="bg-indigo-500/10"
-                            iconColor="text-indigo-600"
+                            icon={ChartPie}
+                            iconBg="bg-primary/10"
+                            iconColor="text-primary"
                             size="md"
                             mobileVariant="bottom-sheet"
                         >
                             {loadingBreakdown ? (
                                 <div className="text-center py-10 text-[var(--color-text-muted)]">
-                                    <FontAwesomeIcon icon={faSpinner} className="fa-spin text-2xl mb-2 block" />
+                                    <LoaderCircle className="w-6 h-6 animate-spin mb-2 block" />
                                     <p className="text-sm">Memuat statistik...</p>
                                 </div>
                             ) : classBreakdownData && (
@@ -2724,42 +2475,42 @@ export default function StudentsPage() {
                                             { label: 'Total Siswa', value: classBreakdownData.total, color: 'text-[var(--color-primary)]' },
                                             { label: 'Putra', value: classBreakdownData.boys, color: 'text-blue-500' },
                                             { label: 'Putri', value: classBreakdownData.girls, color: 'text-pink-500' },
-                                            { label: 'Rata-rata Poin', value: classBreakdownData.avgPoints, color: classBreakdownData.avgPoints >= 0 ? 'text-emerald-500' : 'text-red-500' },
+                                            { label: 'Rata-rata Poin', value: classBreakdownData.avgPoints, color: classBreakdownData.avgPoints >= 0 ? 'text-success' : 'text-danger' },
                                         ].map(item => (
                                             <div key={item.label} className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/40 text-center">
-                                                <p className="text-[9px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-1">{item.label}</p>
-                                                <p className={`text-xl font-black ${item.color}`}>{item.value}</p>
+                                                <p className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-1">{item.label}</p>
+                                                <p className={`text-xl font-bold ${item.color}`}>{item.value}</p>
                                             </div>
                                         ))}
                                     </div>
-                                    <div className="p-3 rounded-xl border border-red-500/20 bg-red-500/5 flex items-center gap-3">
-                                        <FontAwesomeIcon icon={faTriangleExclamation} className="text-red-500 shrink-0" />
+                                    <div className="p-3 rounded-xl border border-danger/20 bg-danger/5 flex items-center gap-3">
+                                        <TriangleAlert className="w-4 h-4 text-danger shrink-0" />
                                         <div>
-                                            <p className="text-[10px] font-black text-red-600 dark:text-red-400 uppercase">Siswa Risiko (â‰¤ {RiskThreshold})</p>
-                                            <p className="text-lg font-black text-red-500">{classBreakdownData.riskCount} siswa</p>
+                                            <p className="text-xs font-bold text-danger uppercase">Siswa Risiko (â‰¤ {RiskThreshold})</p>
+                                            <p className="text-lg font-bold text-danger">{classBreakdownData.riskCount} siswa</p>
                                         </div>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                                            <FontAwesomeIcon icon={faTrophy} className="text-amber-500" />
+                                        <p className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                                            <Trophy className="w-4 h-4 text-warning" />
                                             Top 3 Poin Tertinggi
                                         </p>
                                         <div className="space-y-2">
                                             {classBreakdownData.topStudents.map((s, idx) => (
                                                 <div key={s.id} className="flex items-center gap-3 p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/30">
-                                                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${idx === 0 ? 'bg-yellow-400/20 text-yellow-600' :
+                                                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${idx === 0 ? 'bg-yellow-400/20 text-yellow-600' :
                                                         idx === 1 ? 'bg-gray-400/20 text-gray-500' :
                                                             'bg-orange-400/20 text-orange-600'
                                                         }`}>#{idx + 1}</span>
                                                     <span className="flex-1 text-sm font-bold text-[var(--color-text)] truncate">{s.name}</span>
-                                                    <span className={`text-sm font-black ${s.total_points >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>{s.total_points}</span>
+                                                    <span className={`text-sm font-bold ${s.total_points >= 0 ? 'text-success' : 'text-danger'}`}>{s.total_points}</span>
                                                 </div>
                                             ))}
                                         </div>
                                     </div>
                                     <div className="flex justify-end">
                                         <button onClick={() => { closeModal(); setFilterClass(''); const cls = classesList.find(c => c.name === classBreakdownData.className); if (cls) setFilterClass(cls.id) }}
-                                            className="btn bg-[var(--color-primary)]/10 text-[var(--color-primary)] border border-[var(--color-primary)]/20 h-9 px-5 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-[var(--color-primary)]/20 transition">
+                                            className="btn bg-[var(--color-primary)]/10 text-[var(--color-primary)] border border-[var(--color-primary)]/20 h-9 px-5 text-xs font-bold uppercase tracking-wide rounded-lg hover:bg-[var(--color-primary)]/20 transition">
                                             Filter Kelas Ini
                                         </button>
                                     </div>
@@ -2774,7 +2525,7 @@ export default function StudentsPage() {
                 {
                     activeModal === 'tag' && (
                         <React.Suspense fallback={null}>
-                            <LazyStudentTagModal
+                            <LazyTagModal
                                 isOpen={activeModal === 'tag'}
                                 onClose={closeModal}
                                 student={studentForTags}
@@ -2792,7 +2543,7 @@ export default function StudentsPage() {
                 }
 
                 {/* Fitur 12 - Google Sheets Import Modal */}
-                <StudentGSheetsModal
+                <GSheetsModal
                     isOpen={activeModal === 'gsheets'}
                     onClose={closeModal}
                     gSheetsUrl={gSheetsUrl}
@@ -2811,7 +2562,7 @@ export default function StudentsPage() {
                             onClose={() => setPhotoZoom(null)}
                             title="Foto Profil"
                             description="Preview foto profil siswa"
-                            icon={faImage}
+                            icon={Image}
                             iconBg="bg-[var(--color-primary)]/10"
                             iconColor="text-[var(--color-primary)]"
                             size="md"
@@ -2820,12 +2571,12 @@ export default function StudentsPage() {
                             footer={
                                 <div className="flex items-center justify-between w-full gap-3">
                                     <div className="flex items-center gap-2 min-w-0">
-                                        <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)]/10 flex items-center justify-center text-[var(--color-primary)] text-xs font-black shrink-0">
+                                        <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)]/10 flex items-center justify-center text-[var(--color-primary)] text-xs font-bold shrink-0">
                                             {(photoZoom.name || '?').charAt(0)}
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="text-[10px] font-bold text-[var(--color-text)] truncate">{photoZoom.name}</p>
-                                            <p className="text-[8px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider truncate">
+                                            <p className="text-xs font-bold text-[var(--color-text)] truncate">{photoZoom.name}</p>
+                                            <p className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider truncate">
                                                 {[photoZoom.registrationCode, photoZoom.className].filter(Boolean).join(' • ')}
                                             </p>
                                         </div>
@@ -2844,11 +2595,11 @@ export default function StudentsPage() {
                                                     a.click()
                                                     document.body.removeChild(a)
                                                     URL.revokeObjectURL(url)
-                                                } catch { }
+                                                } catch { /* abaikan: write error tidak fatal */ }
                                             }}
-                                            className="h-9 px-4 rounded-xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-[9px] font-black uppercase tracking-widest hover:bg-[var(--color-primary)] hover:text-white transition-all flex items-center gap-2 border border-[var(--color-primary)]/20"
+                                            className="h-9 px-4 rounded-xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-xs font-bold uppercase tracking-wide hover:bg-[var(--color-primary)] hover:text-white transition-all flex items-center gap-2 border border-[var(--color-primary)]/20"
                                         >
-                                            <FontAwesomeIcon icon={faDownload} className="text-[10px]" /> Download
+                                            <Download className="w-4 h-4" /> Download
                                         </button>
                                     </div>
                                 </div>
@@ -2858,9 +2609,9 @@ export default function StudentsPage() {
                                 <img
                                     src={photoZoom.url}
                                     alt={photoZoom.name}
-                                    className="max-w-full max-h-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
+                                    className="max-w-full max-h-full rounded-xl object-contain shadow-xl ring-1 ring-white/10"
                                     onError={(e) => { e.target.onerror = null; e.target.src = '' }}
-                                />
+                                    loading="lazy" decoding="async" />
                             </div>
                         </Modal>
                     )
@@ -2871,17 +2622,17 @@ export default function StudentsPage() {
                     __html: `
                 @media print {
                     /* Reset everything */
-                    body > *:not(#portal-root) { 
+                    body > *:not(#portal-root) {
                         position: absolute !important;
                         left: -9999px !important;
                         visibility: hidden !important;
                     }
-                    #portal-root { 
-                        display: block !important; 
-                        position: static !important; 
+                    #portal-root {
+                        display: block !important;
+                        position: static !important;
                         visibility: visible !important;
                     }
-                    
+
                     /* Background Colors */
                     * {
                         -webkit-print-color-adjust: exact !important;
@@ -2916,7 +2667,7 @@ export default function StudentsPage() {
 
                     /* Hide Non-Card Elements */
                     .modal-content > div:first-child,
-                    .no-print, 
+                    .no-print,
                     button {
                         display: none !important;
                         visibility: hidden !important;
@@ -2935,7 +2686,7 @@ export default function StudentsPage() {
                         scale: 1 !important;
                         margin: 0 auto !important;
                     }
-                    
+
                     #printable-cards * {
                         visibility: visible !important;
                     }
@@ -2950,30 +2701,30 @@ export default function StudentsPage() {
                 {/* ===================== */}
                 {/* FLOATING BULK ACTION BAR - SaaS STYLE */}
                 {/* ===================== */}
-                   {
+                {
                     selectedStudentIds.length > 0 && createPortal(
                         <div
-                            className="fixed -translate-x-1/2 z-[250] w-[95%] md:w-max max-w-[95%] animate-in fade-in slide-in-from-bottom-8 duration-700 cubic-bezier(0.34, 1.56, 0.64, 1)"
-                            style={{ 
+                            className="fixed -translate-x-1/2 z-[250] w-[95%] md:w-max max-w-[95%] animate-in fade-in slide-in-from-bottom-8 duration-200 cubic-bezier(0.34, 1.56, 0.64, 1)"
+                            style={{
                                 left: dir === 'rtl'
                                     ? 'calc(50vw - (var(--sidebar-width, 0px) / 2))'
                                     : 'calc(50vw + (var(--sidebar-width, 0px) / 2))',
-                                bottom: 'var(--floating-bar-bottom, 16px)' 
+                                bottom: 'var(--floating-bar-bottom, 16px)'
                             }}
                         >
                             <div className="relative">
-                                <div className="relative glass-morphism bg-gray-900/90 dark:bg-gray-800/95 backdrop-blur-3xl border border-white/20 rounded-2xl px-3 py-2 flex items-center gap-4 text-white overflow-hidden shadow-2xl">
+                                <div className="relative bg-gray-900 dark:bg-gray-800 border border-white/20 rounded-xl px-3 py-2 flex items-center gap-4 text-white overflow-hidden shadow-xl">
                                     {/* Animated scanline */}
                                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
 
                                     {/* Left: count badge + label */}
                                     <div className="flex items-center gap-2 shrink-0">
-                                        <div className="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center font-black text-sm shrink-0">
+                                        <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-bold text-sm shrink-0">
                                             {selectedStudentIds.length}
                                         </div>
                                         <div className="hidden md:block">
-                                            <p className="text-[9px] font-black uppercase tracking-widest opacity-50 leading-none">Terpilih</p>
-                                            <p className="text-[10px] font-bold leading-none mt-0.5">Aksi Massal</p>
+                                            <p className="text-xs font-bold uppercase tracking-wide opacity-50 leading-none">Terpilih</p>
+                                            <p className="text-xs font-bold leading-none mt-0.5">Aksi Massal</p>
                                         </div>
                                     </div>
 
@@ -2984,20 +2735,20 @@ export default function StudentsPage() {
                                     <div className="flex items-center gap-1.5 py-0.5 overflow-x-auto no-scrollbar">
                                         <button
                                             onClick={handleBulkWA}
-                                            className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                            className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-success/10 text-emerald-400 border border-success/20 hover:bg-success hover:text-white transition-colors duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                             title="Broadcast WA"
                                         >
-                                            <FontAwesomeIcon icon={faWhatsapp} className="text-sm" />
+                                            <WhatsAppIcon className="w-4 h-4" />
                                             <span className="hidden md:inline">Whatsapp</span>
                                         </button>
 
                                         {canPrintCard && (
                                             <button
                                                 onClick={handleBulkPrint}
-                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-warning/10 text-amber-400 border border-warning/20 hover:bg-warning hover:text-white transition-colors duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                                 title="Cetak Kartu"
                                             >
-                                                <FontAwesomeIcon icon={faPrint} className="text-sm" />
+                                                <Printer className="w-4 h-4" />
                                                 <span className="hidden md:inline">Cetak</span>
                                             </button>
                                         )}
@@ -3005,10 +2756,10 @@ export default function StudentsPage() {
                                         {canBulkTag && (
                                             <button
                                                 onClick={() => setActiveModal('bulkTag')}
-                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-violet-500/10 text-violet-400 border border-violet-500/20 hover:bg-violet-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-violet-500/10 text-violet-400 border border-violet-500/20 hover:bg-violet-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                                 title="Beri Label"
                                             >
-                                                <FontAwesomeIcon icon={faTags} className="text-sm" />
+                                                <Tags className="w-4 h-4" />
                                                 <span className="hidden md:inline">Label</span>
                                             </button>
                                         )}
@@ -3016,10 +2767,10 @@ export default function StudentsPage() {
                                         {canPromote && (
                                             <button
                                                 onClick={() => setActiveModal('bulkPromote')}
-                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-primary/10 text-indigo-400 border border-primary/20 hover:bg-primary hover:text-white transition-colors duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                                 title="Naik Kelas"
                                             >
-                                                <FontAwesomeIcon icon={faGraduationCap} className="text-sm" />
+                                                <GraduationCap className="w-4 h-4" />
                                                 <span className="hidden md:inline">Naik</span>
                                             </button>
                                         )}
@@ -3027,20 +2778,20 @@ export default function StudentsPage() {
                                         {canBulkPoint && (
                                             <button
                                                 onClick={() => setActiveModal('bulkPoint')}
-                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/20 hover:bg-orange-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/20 hover:bg-orange-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                                 title="Beri Poin"
                                             >
-                                                <FontAwesomeIcon icon={faBolt} className="text-sm" />
+                                                <Zap className="w-4 h-4" />
                                                 <span className="hidden md:inline">Poin</span>
                                             </button>
                                         )}
                                         {canBulkRoom && (
                                             <button
                                                 onClick={() => setActiveModal('bulkRoom')}
-                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20 hover:bg-teal-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-[9px] font-black uppercase tracking-widest"
+                                                className="h-8 w-8 md:w-auto md:px-3 shrink-0 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20 hover:bg-teal-500 hover:text-white transition-all duration-200 flex items-center justify-center md:justify-start gap-1.5 text-xs font-bold uppercase tracking-wide"
                                                 title="Tetapkan Kamar"
                                             >
-                                                <FontAwesomeIcon icon={faDoorOpen} className="text-sm" />
+                                                <DoorOpen className="w-4 h-4" />
                                                 <span className="hidden md:inline">Kamar</span>
                                             </button>
                                         )}
@@ -3050,10 +2801,10 @@ export default function StudentsPage() {
                                     <div className="w-px h-6 bg-white/10 shrink-0" />
                                     <button
                                         onClick={() => setSelectedStudentIds([])}
-                                        className="h-9 w-9 flex items-center justify-center rounded-xl bg-white/5 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/50 shrink-0"
+                                        className="h-9 w-9 flex items-center justify-center rounded-xl bg-white/5 hover:bg-danger/20 hover:text-red-400 transition-colors text-white/50 shrink-0"
                                         title="Batal Pilih"
                                     >
-                                        <FontAwesomeIcon icon={faXmark} />
+                                        <X className="w-4 h-4" />
                                     </button>
                                 </div>
                             </div>
@@ -3071,16 +2822,16 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title={`Aksi Label Massal — ${selectedStudentIds.length} Siswa`}
                             description="Tambah atau hapus label untuk rombongan siswa terpilih."
-                            icon={faTags}
-                            iconBg="bg-indigo-500/10"
-                            iconColor="text-indigo-600"
+                            icon={Tags}
+                            iconBg="bg-primary/10"
+                            iconColor="text-primary"
                             size="sm"
                             mobileVariant="bottom-sheet"
                             footer={
                                 <div className="flex justify-end">
                                     <button
                                         onClick={() => closeModal()}
-                                        className="h-11 px-8 bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-indigo-700 transition-all active:scale-95 shadow-lg shadow-indigo-600/20"
+                                        className="h-11 px-8 bg-primary text-white text-xs font-bold uppercase tracking-wide rounded-xl hover:bg-primary-dark transition-[background-color,transform] active:scale-95 shadow-sm"
                                     >
                                         Selesai
                                     </button>
@@ -3095,52 +2846,49 @@ export default function StudentsPage() {
                                     toggleSelectStudent={toggleSelectStudent}
                                 />}
 
-                                <div className="h-px bg-gradient-to-r from-transparent via-[var(--color-border)] to-transparent" />
+                                <div className="h-px bg-border" />
 
                                 {/* Mode Toggle */}
                                 <div className="flex p-1 bg-[var(--color-surface-alt)] rounded-xl border border-[var(--color-border)]">
                                     <button
                                         onClick={() => setBulkTagAction('add')}
-                                        className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all ${bulkTagAction === 'add' ? 'bg-indigo-500 text-white shadow-lg' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
+                                        className={`flex-1 py-2 text-xs font-bold uppercase tracking-wide rounded-lg transition-colors ${bulkTagAction === 'add' ? 'bg-primary text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                                     >
                                         Tambah Label
                                     </button>
                                     <button
                                         onClick={() => setBulkTagAction('remove')}
-                                        className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all ${bulkTagAction === 'remove' ? 'bg-red-500 text-white shadow-lg' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
+                                        className={`flex-1 py-2 text-xs font-bold uppercase tracking-wide rounded-lg transition-colors ${bulkTagAction === 'remove' ? 'bg-danger text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}
                                     >
                                         Hapus Label
                                     </button>
                                 </div>
 
                                 <div className="space-y-4">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)]">Pilih Label untuk Diaplikasikan</label>
+                                    <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Pilih Label untuk Diaplikasikan</label>
                                     <div className="grid grid-cols-2 gap-2">
                                         {Array.from(new Set([...AvailableTags, ...allUsedTags])).sort().map(tag => (
                                             <button
                                                 key={tag}
                                                 onClick={() => handleBulkTagApply(tag)}
                                                 disabled={submitting}
-                                                className={`p-3 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between group hover:scale-[1.02] active:scale-95 ${bulkTagAction === 'add'
-                                                    ? 'hover:border-indigo-500 hover:bg-indigo-500/5'
-                                                    : 'hover:border-red-500 hover:bg-red-500/5'
+                                                className={`p-3 rounded-xl border text-xs font-bold transition-[border-color,background-color,transform] text-left flex items-center justify-between group hover:scale-[1.02] active:scale-95 ${bulkTagAction === 'add'
+                                                    ? 'hover:border-primary hover:bg-primary/5'
+                                                    : 'hover:border-danger hover:bg-danger/5'
                                                     } border-[var(--color-border)] bg-[var(--color-surface)]`}
                                             >
                                                 <span className="flex items-center gap-2 truncate">
                                                     <div className={`w-2 h-2 rounded-full shrink-0 ${getTagColor(tag).split(' ')[0]}`} />
                                                     <span className="truncate">{tag}</span>
                                                 </span>
-                                                <FontAwesomeIcon
-                                                    icon={bulkTagAction === 'add' ? faPlus : faTrash}
-                                                    className={`text-[9px] opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${bulkTagAction === 'add' ? 'text-indigo-500' : 'text-red-500'}`}
-                                                />
+                                                {bulkTagAction === 'add' ? <Plus className={`w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${bulkTagAction === 'add' ? 'text-primary' : 'text-danger'}`} /> : <Trash2 className={`w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${bulkTagAction === 'add' ? 'text-primary' : 'text-danger'}`} />}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/10">
-                                    <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold leading-relaxed">
+                                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10">
+                                    <p className="text-xs text-primary font-bold leading-relaxed">
                                         {bulkTagAction === 'add'
                                             ? `* Memilih label akan MENAMBAHKAN label tersebut ke SEMUA (${selectedStudentIds.length}) siswa yang Anda pilih.`
                                             : `* Memilih label akan MENGHAPUS label tersebut dari SEMUA (${selectedStudentIds.length}) siswa yang memiliki label itu.`}
@@ -3160,16 +2908,16 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title={`Aksi Poin Massal — ${selectedStudentIds.length} Siswa`}
                             description="Berikan poin positif atau negatif ke seluruh siswa terpilih."
-                            icon={faBolt}
+                            icon={Zap}
                             iconBg="bg-orange-500/10"
                             iconColor="text-orange-500"
                             size="sm"
                             mobileVariant="bottom-sheet"
                             footer={
                                 <div className="space-y-3">
-                                    <div className="flex p-3 rounded-2xl bg-amber-500/5 border border-amber-500/10 gap-3 items-start">
-                                        <FontAwesomeIcon icon={faCircleExclamation} className="text-amber-500 mt-0.5" />
-                                        <p className="text-[10px] text-amber-700 dark:text-amber-400 font-bold leading-relaxed">
+                                    <div className="flex p-3 rounded-xl bg-warning/5 border border-warning/10 gap-3 items-start">
+                                        <CircleAlert className="w-4 h-4 text-warning mt-0.5" />
+                                        <p className="text-xs text-warning font-bold leading-relaxed">
                                             Poin akan ditambahkan ke total poin masing-masing siswa. Pastikan jumlah dan alasan sudah benar sebelum memproses.
                                         </p>
                                     </div>
@@ -3177,7 +2925,7 @@ export default function StudentsPage() {
                                         <button
                                             type="button"
                                             onClick={() => closeModal()}
-                                            className="flex-1 h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] text-[10px] font-black uppercase tracking-widest hover:bg-[var(--color-surface-alt)] transition-all"
+                                            className="flex-1 h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] text-xs font-bold uppercase tracking-wide hover:bg-[var(--color-surface-alt)] transition-colors"
                                         >
                                             Batal
                                         </button>
@@ -3185,11 +2933,11 @@ export default function StudentsPage() {
                                             type="button"
                                             onClick={handleBulkPointUpdate}
                                             disabled={submitting || !bulkPointValue}
-                                            className="flex-[2] h-11 rounded-xl bg-orange-500 text-white text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all disabled:opacity-50 shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2"
+                                            className="flex-[2] h-11 rounded-xl bg-orange-500 text-white text-xs font-bold uppercase tracking-wide hover:brightness-110 transition-[filter,opacity] disabled:opacity-50 shadow-sm flex items-center justify-center gap-2"
                                         >
-                                            {submitting ? <FontAwesomeIcon icon={faSpinner} className="fa-spin" /> : (
+                                            {submitting ? <LoaderCircle className="w-4 h-4 animate-spin" /> : (
                                                 <>
-                                                    <FontAwesomeIcon icon={faBolt} className="text-xs" />
+                                                    <Zap className="w-4 h-4" />
                                                     Proses Poin Massal
                                                 </>
                                             )}
@@ -3206,28 +2954,28 @@ export default function StudentsPage() {
                                     toggleSelectStudent={toggleSelectStudent}
                                 />}
 
-                                <div className="h-px bg-gradient-to-r from-transparent via-[var(--color-border)] to-transparent" />
+                                <div className="h-px bg-border" />
 
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] block mb-2">Jumlah Poin</label>
+                                        <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] block mb-2">Jumlah Poin</label>
                                         <div className="relative">
                                             <input
                                                 type="number"
                                                 value={bulkPointValue}
                                                 onChange={e => setBulkPointValue(Number(e.target.value))}
                                                 placeholder="Contoh: 10 atau -10"
-                                                className="input-field w-full h-12 px-4 pr-24 rounded-xl border-[var(--color-border)] bg-[var(--color-surface-alt)] text-lg font-black [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
+                                                className="input-field w-full h-12 px-4 pr-24 rounded-xl border-[var(--color-border)] bg-[var(--color-surface-alt)] text-lg font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all"
                                             />
                                             <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1">
-                                                <button onClick={() => setBulkPointValue(10)} className="h-7 px-2 rounded-lg bg-emerald-500/10 text-emerald-600 text-[9px] font-black hover:bg-emerald-500 hover:text-white transition-all">+10</button>
-                                                <button onClick={() => setBulkPointValue(-10)} className="h-7 px-2 rounded-lg bg-red-500/10 text-red-600 text-[9px] font-black hover:bg-red-500 hover:text-white transition-all">-10</button>
+                                                <button onClick={() => setBulkPointValue(10)} className="h-7 px-2 rounded-lg bg-success/10 text-success text-xs font-bold hover:bg-success hover:text-white transition-colors">+10</button>
+                                                <button onClick={() => setBulkPointValue(-10)} className="h-7 px-2 rounded-lg bg-danger/10 text-danger text-xs font-bold hover:bg-danger hover:text-white transition-colors">-10</button>
                                             </div>
                                         </div>
                                     </div>
 
                                     <div>
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] block mb-2">Alasan / Keterangan</label>
+                                        <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] block mb-2">Alasan / Keterangan</label>
                                         <input
                                             type="text"
                                             value={bulkPointLabel}
@@ -3251,7 +2999,7 @@ export default function StudentsPage() {
                             onClose={() => closeModal()}
                             title={`Penetapan Kamar Massal — ${selectedStudentIds.length} Siswa`}
                             description="Pindahkan santri terpilih ke kamar asrama secara sekaligus."
-                            icon={faDoorOpen}
+                            icon={DoorOpen}
                             iconBg="bg-teal-500/10"
                             iconColor="text-teal-600"
                             size="sm"
@@ -3259,11 +3007,11 @@ export default function StudentsPage() {
                             footer={
                                 <div className="space-y-3">
                                     {bulkRoomId && (
-                                        <div className="flex p-3 rounded-2xl bg-teal-500/5 border border-teal-500/15 gap-3 items-start">
-                                            <FontAwesomeIcon icon={faCircleExclamation} className="text-teal-500 mt-0.5 shrink-0" />
-                                            <p className="text-[10px] text-teal-700 dark:text-teal-400 font-bold leading-relaxed">
+                                        <div className="flex p-3 rounded-xl bg-teal-500/5 border border-teal-500/15 gap-3 items-start">
+                                            <CircleAlert className="w-4 h-4 text-teal-500 mt-0.5 shrink-0" />
+                                            <p className="text-xs text-teal-700 dark:text-teal-400 font-bold leading-relaxed">
                                                 {selectedStudentIds.length} siswa akan ditetapkan ke kamar
-                                                <span className="font-black mx-1">
+                                                <span className="font-bold mx-1">
                                                     {bulkRoomId === '-' ? 'Lainnya / Kosong' : bulkRoomId}
                                                 </span>.
                                                 Kamar sebelumnya akan ditimpa.
@@ -3274,7 +3022,7 @@ export default function StudentsPage() {
                                         <button
                                             type="button"
                                             onClick={() => closeModal()}
-                                            className="flex-1 h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] text-[10px] font-black uppercase tracking-widest transition-all"
+                                            className="flex-1 h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] text-xs font-bold uppercase tracking-wide transition-colors"
                                         >
                                             Batal
                                         </button>
@@ -3282,10 +3030,10 @@ export default function StudentsPage() {
                                             type="button"
                                             onClick={handleBulkRoomAssign}
                                             disabled={submitting || !bulkRoomId}
-                                            className="flex-[2] h-11 rounded-xl bg-teal-500 text-white text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-teal-500/20"
+                                            className="flex-[2] h-11 rounded-xl bg-teal-500 text-white text-xs font-bold uppercase tracking-wide hover:brightness-110 transition-[filter,opacity] disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
                                         >
-                                            {submitting ? <FontAwesomeIcon icon={faSpinner} className="fa-spin" /> : (
-                                                <><FontAwesomeIcon icon={faDoorOpen} className="text-xs" /> Tetapkan Kamar</>
+                                            {submitting ? <LoaderCircle className="w-4 h-4 animate-spin" /> : (
+                                                <><DoorOpen className="w-4 h-4" /> Tetapkan Kamar</>
                                             )}
                                         </button>
                                     </div>
@@ -3300,26 +3048,26 @@ export default function StudentsPage() {
                                     toggleSelectStudent={toggleSelectStudent}
                                 />}
 
-                                <div className="h-px bg-gradient-to-r from-transparent via-[var(--color-border)] to-transparent" />
-                                <label className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-muted)] block mb-3">Pilih Kamar Tujuan</label>
+                                <div className="h-px bg-border" />
+                                <label className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)] block mb-3">Pilih Kamar Tujuan</label>
 
                                 {/* Opsi Kosongkan */}
                                 <button
                                     type="button"
                                     onClick={() => setBulkRoomId(bulkRoomId === '-' ? '' : '-')}
-                                    className={`w-full p-3 rounded-xl border text-xs font-bold transition-all text-left flex items-center gap-3 hover:scale-[1.01] active:scale-95 ${bulkRoomId === '-'
-                                        ? 'bg-amber-500/10 border-amber-500 text-amber-700'
-                                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-amber-500/40 hover:bg-amber-500/5'
+                                    className={`w-full p-3 rounded-xl border text-xs font-bold transition-[border-color,background-color,color,transform] text-left flex items-center gap-3 hover:scale-[1.01] active:scale-95 ${bulkRoomId === '-'
+                                        ? 'bg-warning/10 border-warning text-warning'
+                                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-warning/40 hover:bg-warning/5'
                                         }`}
                                 >
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${bulkRoomId === '-' ? 'bg-amber-500 text-white' : 'bg-amber-500/10 text-amber-500'}`}>
-                                        <FontAwesomeIcon icon={faDoorOpen} className="text-xs" />
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${bulkRoomId === '-' ? 'bg-warning text-white' : 'bg-warning/10 text-warning'}`}>
+                                        <DoorOpen className="w-4 h-4" />
                                     </div>
                                     <div className="flex-1">
-                                        <p className="font-black text-[11px]">Lainnya / Kosongkan</p>
-                                        <p className="text-[9px] opacity-60 mt-0.5">Hapus penugasan kamar untuk siswa terpilih</p>
+                                        <p className="font-bold text-xs">Lainnya / Kosongkan</p>
+                                        <p className="text-xs opacity-60 mt-0.5">Hapus penugasan kamar untuk siswa terpilih</p>
                                     </div>
-                                    {bulkRoomId === '-' && <FontAwesomeIcon icon={faCheck} className="ml-auto text-amber-600 text-xs" />}
+                                    {bulkRoomId === '-' && <Check className="w-4 h-4 ml-auto text-warning" />}
                                 </button>
 
                                 <div className="h-px bg-[var(--color-border)] my-1" />
@@ -3336,13 +3084,13 @@ export default function StudentsPage() {
                                             }`}
                                     >
                                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${bulkRoomId === kamar.id ? 'bg-teal-500 text-white' : 'bg-teal-500/10 text-teal-600'}`}>
-                                            <FontAwesomeIcon icon={faDoorOpen} className="text-xs" />
+                                            <DoorOpen className="w-4 h-4" />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="font-black text-[11px]">{kamar.id}</p>
-                                            <p className="text-[9px] opacity-50 mt-0.5 font-medium" dir="rtl">{kamar.ar}</p>
+                                            <p className="font-bold text-xs">{kamar.id}</p>
+                                            <p className="text-xs opacity-50 mt-0.5 font-medium" dir="rtl">{kamar.ar}</p>
                                         </div>
-                                        {bulkRoomId === kamar.id && <FontAwesomeIcon icon={faCheck} className="ml-auto text-teal-600 text-xs shrink-0" />}
+                                        {bulkRoomId === kamar.id && <Check className="w-4 h-4 ml-auto text-teal-600 shrink-0" />}
                                     </button>
                                 ))}
                             </div>

@@ -8,9 +8,8 @@ import {
   FeatureFlagsProvider, useFeatureFlags
 } from '@context'
 import DashboardLayout from '@core/layouts/DashboardLayout'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLock, faSpinner, faTools, faTriangleExclamation, faDoorOpen, faChevronLeft, faCircleQuestion } from '@fortawesome/free-solid-svg-icons'
-import { GlobalErrorBoundary } from '@shared/components'
+import { LoaderCircle, Lock, Wrench, TriangleAlert } from 'lucide-react'
+import { ErrorBoundary } from '@shared/components'
 import { Component } from 'react'
 
 // ─── Lazy Loading Guard ───────────────────────────────────────────────────────
@@ -37,20 +36,20 @@ function lazyRetry(componentImport) {
 // Public
 const LandingPage = lazyRetry(() => import('@features/public/pages/LandingPage.jsx'))
 const LoginPage = lazyRetry(() => import('@features/auth/pages/LoginPage.jsx'))
-const ParentCheckPage = lazyRetry(() => import('@features/auth/pages/ParentCheckPage.jsx'))
+const ParentPage = lazyRetry(() => import('@features/auth/pages/ParentPage.jsx'))
 const InformationPage = lazyRetry(() => import('@features/public/pages/InformationPage.jsx'))
-const PublicVerifyPage = lazyRetry(() => import('@features/public/pages/PublicVerifyPage.jsx'))
+const VerifyPage = lazyRetry(() => import('@features/public/pages/VerifyPage.jsx'))
 
 // Core
 const DashboardPage = lazyRetry(() => import('@features/dashboard/pages/DashboardPage.jsx'))
-const TaskCenterPage = lazyRetry(() => import('@features/dashboard/pages/TaskCenterPage.jsx'))
+const TaskCenter = lazyRetry(() => import('@features/dashboard/pages/TasksPage.jsx'))
 const RaportPage = lazyRetry(() => import('@features/raport/pages/RaportPage.jsx'))
 const RaportLayout = lazyRetry(() => import('@features/raport/layouts/RaportLayout.jsx'))
-const RaportDashboardPage = lazyRetry(() => import('@features/raport/pages/RaportDashboardPage.jsx'))
-const RaportSetupPage = lazyRetry(() => import('@features/raport/pages/RaportSetupPage.jsx'))
-const RaportInputPage = lazyRetry(() => import('@features/raport/pages/RaportInputPage.jsx'))
-const RaportPreviewPage = lazyRetry(() => import('@features/raport/pages/RaportPreviewPage.jsx'))
-const RaportArchivePage = lazyRetry(() => import('@features/raport/pages/RaportArchivePage.jsx'))
+const RaportDashboardPage = lazyRetry(() => import('@features/raport/pages/DashboardPage.jsx'))
+const SetupPage = lazyRetry(() => import('@features/raport/pages/SetupPage.jsx'))
+const InputPage = lazyRetry(() => import('@features/raport/pages/InputPage.jsx'))
+const PreviewPage = lazyRetry(() => import('@features/raport/pages/PreviewPage.jsx'))
+const ArchivePage = lazyRetry(() => import('@features/raport/pages/ArchivePage.jsx'))
 const BehaviorPage = lazyRetry(() => import('@features/behavior/pages/BehaviorPage.jsx'))
 const DormsPage = lazyRetry(() => import('@features/dorms/pages/DormsPage.jsx'))
 const HealthPage = lazyRetry(() => import('@features/health/pages/HealthPage.jsx'))
@@ -58,9 +57,8 @@ const CounselingPage = lazyRetry(() => import('@features/counseling/pages/Counse
 const AttendancePage = lazyRetry(() => import('@features/attendance/pages/AttendancePage.jsx'))
 const HalaqahPage = lazyRetry(() => import('@features/wafa/pages/HalaqahPage.jsx'))
 const GatePage = lazyRetry(() => import('@features/gate/pages/GatePage.jsx'))
-const GateKioskPage = lazyRetry(() => import('@features/gate/pages/GateKioskPage.jsx'))
-const LeavePermitPage = lazyRetry(() => import('@features/leave-permit/pages/LeavePermitPage.jsx'))
-const LeavePermitDashboardPage = lazyRetry(() => import('@features/leave-permit/pages/LeavePermitDashboardPage.jsx'))
+const KioskPage = lazyRetry(() => import('@features/gate/pages/KioskPage.jsx'))
+const PermitPage = lazyRetry(() => import('@features/leave-permit/pages/PermitPage.jsx'))
 const SettingsPage = lazyRetry(() => import('@features/settings/pages/SettingsPage.jsx'))
 
 // Admin-only
@@ -71,20 +69,29 @@ const DatabasePage = lazyRetry(() => import('@features/admin/pages/DatabasePage.
 const StoragePage = lazyRetry(() => import('@features/admin/pages/StoragePage.jsx'))
 const TasksPage = lazyRetry(() => import('@features/admin/pages/TasksPage.jsx'))
 const PlaygroundPage = lazyRetry(() => import('@features/admin/pages/PlaygroundPage.jsx'))
-const NewsListPage = lazyRetry(() => import('@features/news/pages/NewsListPage.jsx'))
-const NewsEditorPage = lazyRetry(() => import('@features/news/pages/NewsEditorPage.jsx'))
-const AiInsightsPage = lazyRetry(() => import('@features/admin/pages/ai/AiInsightsPage.jsx'))
-const AdminDashboardPage = lazyRetry(() => import('@features/admin/pages/AdminDashboardPage.jsx'))
+const ListPage = lazyRetry(() => import('@features/news/pages/ListPage.jsx'))
+const EditorPage = lazyRetry(() => import('@features/news/pages/EditorPage.jsx'))
+const InsightsPage = lazyRetry(() => import('@features/admin/pages/InsightsPage.jsx'))
+const AdminDashboardPage = lazyRetry(() => import('@features/admin/pages/DashboardPage.jsx'))
 
 // Master Data
 const StudentsPage = lazyRetry(() => import('@features/students/pages/StudentsPage.jsx'))
+const StudentArchivePage = lazyRetry(() => import('@features/students/pages/ArchivePage.jsx'))
 const TeachersPage = lazyRetry(() => import('@features/teachers/pages/TeachersPage.jsx'))
 const ClassesPage = lazyRetry(() => import('@features/classes/pages/ClassesPage.jsx'))
-const AcademicYearsPage = lazyRetry(() => import('@features/academic-years/pages/AcademicYearsPage.jsx'))
+const YearsPage = lazyRetry(() => import('@features/academic-years/pages/YearsPage.jsx'))
 const EnrollmentPage = lazyRetry(() => import('@features/enrollment/pages/EnrollmentPage.jsx'))
 const InventoryPage = lazyRetry(() => import('@features/inventory/pages/InventoryPage.jsx'))
-const PublicEnrollmentPage = lazyRetry(() => import('@features/public/pages/PublicEnrollmentPage.jsx'))
-const PublicStatusCheckPage = lazyRetry(() => import('@features/public/pages/PublicStatusCheckPage.jsx'))
+// Skorsing & Pembinaan di Rumah
+const SuspensionsPage = lazyRetry(() => import('@features/suspension/pages/SuspensionsPage.jsx'))
+const DetailPage = lazyRetry(() => import('@features/suspension/pages/DetailPage.jsx'))
+const SuspensionTasks = lazyRetry(() => import('@features/suspension/pages/TasksPage.jsx'))
+const PublicPage = lazyRetry(() => import('@features/suspension/pages/PublicPage.jsx'))
+const PublicEnrollment = lazyRetry(() => import('@features/public/pages/EnrollmentPage.jsx'))
+const StatusPage = lazyRetry(() => import('@features/public/pages/StatusPage.jsx'))
+
+// 404
+const NotFoundPage = lazyRetry(() => import('@core/pages/NotFoundPage.jsx'))
 
 // ─── Role Hierarchy ───────────────────────────────────────────────────────────
 // developer > admin > guru = satpam > viewer
@@ -191,7 +198,7 @@ function FlagRoute({ children, flag, label }) {
   if (loading) return (
     <DashboardLayout>
       <div className="flex items-center justify-center min-h-[60vh]">
-        <FontAwesomeIcon icon={faSpinner} className="animate-spin text-2xl text-[var(--color-primary)]" />
+        <LoaderCircle className="w-6 h-6 animate-spin text-[var(--color-primary)]" />
       </div>
     </DashboardLayout>
   )
@@ -200,23 +207,21 @@ function FlagRoute({ children, flag, label }) {
     <DashboardLayout>
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 relative overflow-hidden">
         {/* Decorative Background Elements */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[var(--color-primary)]/5 rounded-full blur-[80px] pointer-events-none" />
 
         <div className="relative z-10 flex flex-col items-center max-w-sm w-full">
           {/* Animated Icon Container */}
           <div className="relative mb-8">
-            <div className="absolute inset-0 bg-amber-500/20 rounded-3xl blur-xl animate-pulse" />
-            <div className="relative w-20 h-20 rounded-[2.5rem] bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-2xl shadow-orange-500/20">
-              <FontAwesomeIcon icon={faLock} className="text-3xl text-white drop-shadow-md" />
+            <div className="relative w-20 h-20 rounded-[2.5rem] bg-amber-400 flex items-center justify-center shadow-sm">
+              <Lock className="w-6 h-6 text-white drop-shadow-md" />
             </div>
           </div>
 
           {/* Text Content */}
           <div className="text-center space-y-3 mb-10">
-            <h2 className="text-2xl font-black text-[var(--color-text)] tracking-tight">
+            <h2 className="text-2xl font-bold text-[var(--color-text)] tracking-tight">
               Modul Tidak Aktif
             </h2>
-            <p className="text-[13px] text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
+            <p className="text-sm text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
               Fitur <span className="font-bold text-[var(--color-text)] px-1.5 py-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)]">{label || flag}</span> saat ini sedang dinonaktifkan oleh administrator sistem.
             </p>
           </div>
@@ -224,7 +229,7 @@ function FlagRoute({ children, flag, label }) {
           {/* Action Button */}
           <button
             onClick={() => navigate(-1)}
-            className="group relative h-12 px-8 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl shadow-black/10 flex items-center gap-3"
+            className="group relative h-12 px-8 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold uppercase tracking-wide hover:scale-105 active:scale-95 transition-all shadow-xl shadow-black/10 flex items-center gap-3"
           >
             <span className="opacity-70 group-hover:opacity-100 transition-opacity">←</span>
             Kembali Sekarang
@@ -252,7 +257,7 @@ function RoleFlagRoute({ children, roles = [], flag, label }) {
   if (loading) return (
     <DashboardLayout>
       <div className="flex items-center justify-center min-h-[60vh]">
-        <FontAwesomeIcon icon={faSpinner} className="animate-spin text-2xl text-[var(--color-primary)]" />
+        <LoaderCircle className="w-6 h-6 animate-spin text-[var(--color-primary)]" />
       </div>
     </DashboardLayout>
   )
@@ -261,28 +266,26 @@ function RoleFlagRoute({ children, roles = [], flag, label }) {
   if (!hasRole) return (
     <DashboardLayout>
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-rose-500/5 rounded-full blur-[80px] pointer-events-none" />
 
         <div className="relative z-10 flex flex-col items-center max-w-sm w-full">
           <div className="relative mb-8">
-            <div className="absolute inset-0 bg-rose-500/20 rounded-3xl blur-xl" />
-            <div className="relative w-20 h-20 rounded-[2.5rem] bg-gradient-to-br from-rose-400 to-rose-600 flex items-center justify-center shadow-2xl shadow-rose-500/20">
-              <FontAwesomeIcon icon={faLock} className="text-3xl text-white drop-shadow-md" />
+            <div className="relative w-20 h-20 rounded-[2.5rem] bg-rose-400 flex items-center justify-center shadow-sm">
+              <Lock className="w-6 h-6 text-white drop-shadow-md" />
             </div>
           </div>
 
           <div className="text-center space-y-3 mb-10">
-            <h2 className="text-2xl font-black text-[var(--color-text)] tracking-tight">
+            <h2 className="text-2xl font-bold text-[var(--color-text)] tracking-tight">
               Akses Ditolak
             </h2>
-            <p className="text-[13px] text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
-              Maaf, halaman ini tidak dapat diakses oleh role <span className="font-bold text-rose-500 px-1.5 py-0.5 rounded-lg bg-rose-500/5 border border-rose-500/10 uppercase tracking-tighter text-[10px]">{(role?.charAt(0).toUpperCase() + role?.slice(1)) || 'Pengguna'}</span>.
+            <p className="text-sm text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
+              Maaf, halaman ini tidak dapat diakses oleh role <span className="font-bold text-rose-500 px-1.5 py-0.5 rounded-lg bg-rose-500/5 border border-rose-500/10 uppercase tracking-tighter text-xs">{(role?.charAt(0).toUpperCase() + role?.slice(1)) || 'Pengguna'}</span>.
             </p>
           </div>
 
           <button
             onClick={() => navigate(-1)}
-            className="group h-12 px-8 rounded-2xl bg-rose-500 text-white text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl shadow-rose-500/20 flex items-center gap-3"
+            className="group h-12 px-8 rounded-2xl bg-rose-500 text-white text-xs font-bold uppercase tracking-wide hover:scale-105 active:scale-95 transition-all shadow-xl shadow-rose-500/20 flex items-center gap-3"
           >
             <span>←</span>
             Kembali
@@ -296,28 +299,26 @@ function RoleFlagRoute({ children, roles = [], flag, label }) {
   if (flag && flags[flag] === false) return (
     <DashboardLayout>
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-amber-500/5 rounded-full blur-[80px] pointer-events-none" />
 
         <div className="relative z-10 flex flex-col items-center max-w-sm w-full">
           <div className="relative mb-8">
-            <div className="absolute inset-0 bg-amber-500/20 rounded-3xl blur-xl animate-pulse" />
-            <div className="relative w-20 h-20 rounded-[2.5rem] bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-2xl shadow-orange-500/20">
-              <FontAwesomeIcon icon={faLock} className="text-3xl text-white drop-shadow-md" />
+            <div className="relative w-20 h-20 rounded-[2.5rem] bg-amber-400 flex items-center justify-center shadow-sm">
+              <Lock className="w-6 h-6 text-white drop-shadow-md" />
             </div>
           </div>
 
           <div className="text-center space-y-3 mb-10">
-            <h2 className="text-2xl font-black text-[var(--color-text)] tracking-tight">
+            <h2 className="text-2xl font-bold text-[var(--color-text)] tracking-tight">
               Modul Tidak Aktif
             </h2>
-            <p className="text-[13px] text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
+            <p className="text-sm text-[var(--color-text-muted)] leading-relaxed px-4 opacity-80">
               Fitur <span className="font-bold text-[var(--color-text)] px-1.5 py-0.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)]">{label || flag}</span> saat ini sedang dinonaktifkan oleh administrator sistem.
             </p>
           </div>
 
           <button
             onClick={() => navigate(-1)}
-            className="group h-12 px-8 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl shadow-black/10 flex items-center gap-3"
+            className="group h-12 px-8 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold uppercase tracking-wide hover:scale-105 active:scale-95 transition-all shadow-xl shadow-black/10 flex items-center gap-3"
           >
             <span>←</span>
             Kembali Sekarang
@@ -338,20 +339,18 @@ function MaintenancePage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--color-app-bg)] px-4 relative overflow-hidden">
       {/* Ambient glows */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-[520px] h-[520px] bg-amber-500/5 rounded-full blur-[120px]" />
-        <div className="absolute -bottom-24 -left-24 w-[520px] h-[520px] bg-orange-500/5 rounded-full blur-[120px]" />
       </div>
 
       <div className="relative z-10 text-center max-w-md w-full">
         {/* Icon */}
         <div className="flex items-center justify-center mb-6">
           <div className="w-24 h-24 rounded-3xl bg-amber-500/10 border-2 border-amber-500/20 flex items-center justify-center shadow-xl shadow-amber-500/10">
-            <FontAwesomeIcon icon={faTools} className="text-4xl text-amber-500" />
+            <Wrench className="w-6 h-6 text-amber-500" />
           </div>
         </div>
 
         {/* Text */}
-        <h1 className="text-3xl font-black font-heading tracking-tight text-[var(--color-text)] mb-3">
+        <h1 className="text-3xl font-bold font-heading tracking-tight text-[var(--color-text)] mb-3">
           Sedang Maintenance
         </h1>
         <p className="text-[var(--color-text-muted)] text-sm leading-relaxed mb-2">
@@ -362,12 +361,12 @@ function MaintenancePage() {
         </p>
 
         {/* Info card */}
-        <div className="glass rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 mb-8 text-left">
+        <div className="bg-surface rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 mb-8 text-left">
           <div className="flex items-start gap-3">
-            <FontAwesomeIcon icon={faTriangleExclamation} className="text-amber-500 mt-0.5 shrink-0" />
+            <TriangleAlert className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
-              <p className="text-[12px] font-black text-amber-700 mb-1">Informasi</p>
-              <p className="text-[11px] text-amber-600/80 leading-relaxed">
+              <p className="text-xs font-bold text-amber-700 mb-1">Informasi</p>
+              <p className="text-xs text-amber-600/80 leading-relaxed">
                 Seluruh data kamu aman. Maintenance ini bersifat sementara dan tidak menghapus data apapun.
               </p>
             </div>
@@ -376,13 +375,13 @@ function MaintenancePage() {
 
         {/* Login as different account or logout */}
         <div className="flex flex-col items-center gap-2">
-          <p className="text-[11px] text-[var(--color-text-muted)]">
-            Login sebagai: <span className="font-black text-[var(--color-text)]">{profile?.name}</span>
-            <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-[var(--color-surface-alt)] text-[10px] font-black uppercase border border-[var(--color-border)]">{profile?.role}</span>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Login sebagai: <span className="font-bold text-[var(--color-text)]">{profile?.name}</span>
+            <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-[var(--color-surface-alt)] text-xs font-bold uppercase border border-[var(--color-border)]">{profile?.role}</span>
           </p>
           <button
             onClick={async () => { await signOut(); navigate('/login') }}
-            className="h-9 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[11px] font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all"
+            className="h-9 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all"
           >
             Ganti Akun
           </button>
@@ -420,35 +419,6 @@ function MaintenanceGuard({ children }) {
   return children
 }
 
-function NotFoundPage() {
-  const navigate = useNavigate()
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-surface)] px-4">
-      <div className="text-center max-w-sm">
-        <div className="text-[80px] font-black font-heading leading-none gradient-text mb-2 select-none">
-          404
-        </div>
-        <h2 className="text-xl font-black text-[var(--color-text)] mb-2">
-          Halaman Tidak Ditemukan
-        </h2>
-        <p className="text-sm text-[var(--color-text-muted)] mb-8 leading-relaxed">
-          URL yang kamu akses tidak tersedia atau sudah dipindahkan.
-        </p>
-        <div className="flex items-center justify-center gap-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="h-10 px-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-sm font-black text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-all">
-            ← Kembali
-          </button>
-          <a href="/dashboard" className="btn btn-primary h-10 px-5 text-sm">
-            Ke Dashboard
-          </a>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // ─── Routes ───────────────────────────────────────────────────────────────────
 function AppRoutes() {
   return (
@@ -457,14 +427,15 @@ function AppRoutes() {
 
         {/* ── Public ── */}
         <Route path="/" element={<LandingPage />} />
-        <Route path="/psb" element={<PublicEnrollmentPage />} />
-        <Route path="/psb/status" element={<PublicStatusCheckPage />} />
-        <Route path="/check" element={<ParentCheckPage />} />
+        <Route path="/skorsing/:token" element={<PublicPage />} />
+        <Route path="/psb" element={<PublicEnrollment />} />
+        <Route path="/psb/status" element={<StatusPage />} />
+        <Route path="/check" element={<ParentPage />} />
         <Route path="/login" element={
           <PublicRoute><LoginPage /></PublicRoute>
         } />
         <Route path="/informasi" element={<InformationPage />} />
-        <Route path="/verify" element={<PublicVerifyPage />} />
+        <Route path="/verify" element={<VerifyPage />} />
 
         {/* ── Protected ── */}
         <Route element={<ProtectedRoute />}>
@@ -472,17 +443,17 @@ function AppRoutes() {
 
             {/* Core — module flag guarded */}
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/task-center" element={<TaskCenterPage />} />
+            <Route path="/task-center" element={<TaskCenter />} />
             {/* ── Raport Pondok — nested multi-step routes ── */}
             <Route
               path="/raport"
               element={<FlagRoute flag="module.raport" label="Raport Pondok"><RaportLayout isAcademic={false} /></FlagRoute>}
             >
               <Route index element={<RaportDashboardPage isAcademic={false} />} />
-              <Route path="setup/:classId" element={<RaportSetupPage isAcademic={false} />} />
-              <Route path="input/:classId" element={<RaportInputPage isAcademic={false} />} />
-              <Route path="preview/:classId" element={<RaportPreviewPage isAcademic={false} />} />
-              <Route path="archive" element={<RaportArchivePage isAcademic={false} />} />
+              <Route path="setup/:classId" element={<SetupPage isAcademic={false} />} />
+              <Route path="input/:classId" element={<InputPage isAcademic={false} />} />
+              <Route path="preview/:classId" element={<PreviewPage isAcademic={false} />} />
+              <Route path="archive" element={<ArchivePage isAcademic={false} />} />
             </Route>
 
             {/* ── Rapor Akademik — nested multi-step routes ── */}
@@ -491,12 +462,27 @@ function AppRoutes() {
               element={<FlagRoute flag="module.raport" label="Rapor &amp; Penilaian"><RaportLayout isAcademic={true} /></FlagRoute>}
             >
               <Route index element={<RaportDashboardPage isAcademic={true} />} />
-              <Route path="setup/:classId" element={<RaportSetupPage isAcademic={true} />} />
-              <Route path="input/:classId" element={<RaportInputPage isAcademic={true} />} />
-              <Route path="preview/:classId" element={<RaportPreviewPage isAcademic={true} />} />
-              <Route path="archive" element={<RaportArchivePage isAcademic={true} />} />
+              <Route path="setup/:classId" element={<SetupPage isAcademic={true} />} />
+              <Route path="input/:classId" element={<InputPage isAcademic={true} />} />
+              <Route path="preview/:classId" element={<PreviewPage isAcademic={true} />} />
+              <Route path="archive" element={<ArchivePage isAcademic={true} />} />
             </Route>
             <Route path="/boarding/behavior" element={<FlagRoute flag="module.poin" label="Kedisiplinan & Poin"><BehaviorPage /></FlagRoute>} />
+            <Route path="/suspensions" element={
+              <RoleFlagRoute roles={DEV_ADMIN} flag="module.suspension" label="Skorsing">
+                <SuspensionsPage />
+              </RoleFlagRoute>
+            } />
+            <Route path="/suspensions/:id" element={
+              <RoleFlagRoute roles={DEV_ADMIN}>
+                <DetailPage />
+              </RoleFlagRoute>
+            } />
+            <Route path="/tugas-skorsing" element={
+              <RoleFlagRoute roles={DEV_ADMIN_TEACHER} flag="module.suspension" label="Tugas Skorsing">
+                <SuspensionTasks />
+              </RoleFlagRoute>
+            } />
             <Route path="/attendance" element={<FlagRoute flag="module.absensi" label="Absensi Bulanan"><AttendancePage /></FlagRoute>} />
             <Route path="/academic/halaqah" element={<FlagRoute flag="nav.halaqah" label="Presensi Halaqah"><HalaqahPage /></FlagRoute>} />
             <Route path="/settings" element={<SettingsPage />} />
@@ -524,17 +510,12 @@ function AppRoutes() {
             } />
             <Route path="/boarding/gate/kiosk" element={
               <RoleFlagRoute roles={DEV_ADMIN_GATE} flag="module.gate" label="Portal Keluar Masuk">
-                <GateKioskPage />
+                <KioskPage />
               </RoleFlagRoute>
             } />
             <Route path="/boarding/leave-permit" element={
               <RoleFlagRoute roles={DEV_ADMIN}>
-                <LeavePermitPage />
-              </RoleFlagRoute>
-            } />
-            <Route path="/boarding/leave-permit/dashboard" element={
-              <RoleFlagRoute roles={DEV_ADMIN}>
-                <LeavePermitDashboardPage />
+                <PermitPage />
               </RoleFlagRoute>
             } />
             <Route path="/admin/logs" element={
@@ -576,22 +557,22 @@ function AppRoutes() {
             {/* Master Data */}
             <Route path="/admin/news" element={
               <RoleFlagRoute roles={DEV_ADMIN}>
-                <NewsListPage />
+                <ListPage />
               </RoleFlagRoute>
             } />
             <Route path="/admin/news/create" element={
               <RoleFlagRoute roles={DEV_ADMIN}>
-                <NewsEditorPage />
+                <EditorPage />
               </RoleFlagRoute>
             } />
             <Route path="/admin/news/edit/:id" element={
               <RoleFlagRoute roles={DEV_ADMIN}>
-                <NewsEditorPage />
+                <EditorPage />
               </RoleFlagRoute>
             } />
             <Route path="/admin/ai-insights" element={
               <RoleFlagRoute roles={DEV_ADMIN}>
-                <AiInsightsPage />
+                <InsightsPage />
               </RoleFlagRoute>
             } />
             <Route path="/admin" element={
@@ -603,6 +584,13 @@ function AppRoutes() {
             <Route path="/master/students" element={
               <RoleFlagRoute roles={DEV_ADMIN_TEACHER} flag="module.students" label="Data Siswa">
                 <StudentsPage />
+              </RoleFlagRoute>
+            } />
+            <Route path="/master/students/archive" element={
+              <RoleFlagRoute roles={DEV_ADMIN_TEACHER} flag="module.students" label="Data Siswa">
+                <FlagRoute flag="students.archive" label="Arsip Siswa">
+                  <StudentArchivePage />
+                </FlagRoute>
               </RoleFlagRoute>
             } />
             <Route path="/master/teachers" element={
@@ -617,7 +605,7 @@ function AppRoutes() {
             } />
             <Route path="/master/academic-years" element={
               <RoleFlagRoute roles={DEV_ADMIN_TEACHER} flag="module.academic_years" label="Tahun Pelajaran">
-                <AcademicYearsPage />
+                <YearsPage />
               </RoleFlagRoute>
             } />
             <Route path="/master/enrollment" element={
@@ -649,7 +637,7 @@ function AppRoutes() {
 // ─── App Root ─────────────────────────────────────────────────────────────────
 export default function App() {
   return (
-    <GlobalErrorBoundary>
+    <ErrorBoundary>
       <BrowserRouter>
         <LanguageProvider>
           <ThemeProvider>
@@ -663,6 +651,6 @@ export default function App() {
           </ThemeProvider>
         </LanguageProvider>
       </BrowserRouter>
-    </GlobalErrorBoundary>
+    </ErrorBoundary>
   )
 }
